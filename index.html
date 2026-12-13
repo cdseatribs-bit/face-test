@@ -130,12 +130,20 @@
       <div class="pbar"><i id="anbar"></i></div>
     </div>
     <div id="cresult" class="hidden">
+      <div class="warn hidden" id="sharedBanner">공유받은 결과예요. 내 사진으로 해보려면 위에 원본과 보정본을 올려 주세요.</div>
       <div class="hero fade" id="hero"></div>
       <div class="result" style="display:block">
         <h2>부위별로 보면</h2>
         <div class="card" id="parts" style="padding:4px 14px"></div>
       </div>
       <button class="primary wide hidden" id="callEst"></button>
+      <div class="nearby" id="shareBox">
+        <div class="q">정리해서 가져가세요</div>
+        <div class="s">병원에 보여줄 상담 요청서를 만들거나, 사진 없이 결과만 보낼 수 있어요.</div>
+        <button class="primary wide" id="mkSheet">상담 요청서 만들기 (사진 포함)</button>
+        <button class="ghost wide" id="shLink">결과만 공유하기 (사진 없이)</button>
+        <div class="status" id="sstatus"></div>
+      </div>
       <div class="nearby" id="nearC">
         <div class="q">지금 계신 곳에서 가까운 병원을 볼까요?</div>
         <div class="s">가까운 순서로 보여드려요. 상담만 받아 봐도 괜찮아요.</div>
@@ -718,6 +726,9 @@ function measureByPatches(A,B){
   return {ma,mb,ok};
 }
 
+function hitsFor(pct,k){
+  return COMPARE_RULES.filter(r=>{ const v=r.dir*(pct[r.m]||0), kk=r.m==='skin'?1:k; return v>=r.min*kk && (r.max==null || v<r.max*kk); });
+}
 function runCompare(){
   const {A,B}=cmp; if(!A||!B) return null;
   let ma=measure(A), mb=measure(B);
@@ -728,7 +739,7 @@ function runCompare(){
   const k=same?1:1.6;                         // 다른 사진이면 기준을 높여 오탐을 줄인다
   const pct={}; for(const id in ma) pct[id]=(mb[id]/ma[id]-1)*100;
   if(!same){ if(exprDiff>0.06){ pct.lip=0; pct.chin=0; } pct.skin=0; }   // 표정·화질이 다르면 믿지 않는다
-  const hits=COMPARE_RULES.filter(r=>{ const v=r.dir*pct[r.m], kk=r.m==='skin'?1:k; return v>=r.min*kk && (r.max==null || v<r.max*kk); });
+  const hits=hitsFor(pct,k);
   const deltas=METRICS.map(m=>({id:m.id,name:m.name,pct:pct[m.id]})).filter(d=>Math.abs(d.pct)>=(same?2.5:5));
   const warns=[];
   if(!same) warns.push('두 사진이 서로 다른 사진으로 보여요. 각도·표정 차이 때문에 결과가 덜 정확할 수 있어요. 같은 사진의 원본과 보정본을 올리면 가장 정확해요.');
@@ -747,8 +758,11 @@ const PART_WORDS = {
   lip:      { keep:'지금 두께 그대로',  less:'조금 더 얇게',   more:'조금 더 도톰하게' },
 };
 const PART_NAMES = { noseWidth:'콧볼', noseLen:'코 길이', jaw:'턱선', cheek:'광대', chin:'턱 길이', eye:'눈', lip:'입술' };
-function showCompare(){
-  const r=runCompare(); if(!r) return;
+let lastResult=null;
+function showCompare(shared){
+  const r=shared||runCompare(); if(!r) return;
+  $('sharedBanner').classList.toggle('hidden',!shared); $('mkSheet').classList.toggle('hidden',!!shared); $('sstatus').textContent='';
+  if(!shared && location.hash.startsWith('#r=')) history.replaceState(null,'',location.pathname+location.search);
   const tol=r.same?2.5:5;
   const parts=METRICS.map(m=>({id:m.id, name:PART_NAMES[m.id], pct:r.pct[m.id], changed:Math.abs(r.pct[m.id])>=tol}));
   const chg=parts.filter(p=>p.changed).sort((a,b)=>Math.abs(b.pct)-Math.abs(a.pct)), keep=parts.filter(p=>!p.changed);
@@ -775,9 +789,76 @@ function showCompare(){
   $('cwarn').classList.toggle('hidden',!r.warns.length); $('cwarn').innerHTML=r.warns.join('<br>');
   $('cresult').classList.remove('hidden');
   for(const el of [$('hero'),$('parts')]){ el.classList.remove('fade'); void el.offsetWidth; el.classList.add('fade'); }
+  lastResult={r,chg,keep,shared:!!shared};
   window.dispatchEvent(new CustomEvent('facesim:compare',{detail:{pct:r.pct, changed:chg.map(p=>p.id), kept:keep.map(p=>p.id), treatments:r.hits.map(h=>h.title), sameShot:r.same}}));
   return r;
 }
+/* ============================================================
+   8. 상담 요청서(이미지)와 공유  — 서버 없이 기기 안에서 만든다
+   ============================================================ */
+function buildSheet(withPhotos){
+  const {chg,keep}=lastResult, W=1080, P=64, F='-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+  const photos=withPhotos && cmp.A && cmp.B, PH=photos?600:0;
+  const H=P+150+(photos?PH+90:0)+90+Math.max(1,chg.length)*128+(keep.length?190:0)+250;
+  const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const c=cv.getContext('2d');
+  const text=(t,x,y,size,color,weight=400,align='left')=>{ c.font=`${weight} ${size}px ${F}`; c.fillStyle=color; c.textAlign=align; c.fillText(t,x,y); };
+  const wrap=(t,x,y,size,color,maxW,lh)=>{ c.font=`400 ${size}px ${F}`; c.fillStyle=color; c.textAlign='left'; let line='';
+    for(const ch of t){ if(c.measureText(line+ch).width>maxW){ c.fillText(line,x,y); y+=lh; line=ch; } else line+=ch; } if(line){ c.fillText(line,x,y); y+=lh; } return y; };
+  const rr=(x,y,w,h,r)=>{ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); };
+  c.fillStyle='#faf9f7'; c.fillRect(0,0,W,H);
+  let y=P+56; text('상담 요청서',P,y,58,'#1c1c1e',700);
+  const d=new Date(); y+=52; text(`내가 원하는 변화를 정리했어요 · ${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`,P,y,28,'#6b6b70');
+  y+=42;
+  if(photos){
+    const pw=(W-P*2-24)/2;
+    for(const [k,label,x] of [['A','지금',P],['B','원하는 모습',P+pw+24]]){
+      const src=$('tile'+k).querySelector('canvas');
+      c.save(); rr(x,y,pw,PH,28); c.clip(); const sc=Math.max(pw/src.width,PH/src.height);
+      c.drawImage(src,x+(pw-src.width*sc)/2,y+(PH-src.height*sc)/2,src.width*sc,src.height*sc); c.restore();
+      c.fillStyle='rgba(0,0,0,.55)'; c.font=`600 28px ${F}`; rr(x+18,y+18,c.measureText(label).width+40,52,26); c.fill(); text(label,x+38,y+55,28,'#fff',600);
+    }
+    y+=PH+90;
+  } else y+=40;
+  text('바꾸고 싶은 곳',P,y,34,'#1c1c1e',700); y+=30;
+  if(!chg.length){ y+=56; text('얼굴 모양은 그대로 두고 싶어요',P,y,34,'#6b6b70'); y+=72; }
+  for(const p of chg){
+    const w=PART_WORDS[p.id], a=Math.abs(p.pct);
+    y+=64; text(p.name,P,y,38,'#1c1c1e',600); text(`${p.pct<0?w.less:w.more}  ${p.pct>0?'+':'−'}${a.toFixed(0)}%`,W-P,y,34,'#b0845a',600,'right');
+    y+=26; c.fillStyle='#e6e4df'; rr(P,y,W-P*2,12,6); c.fill(); c.fillStyle='#b0845a'; rr(P,y,Math.max(12,(W-P*2)*Math.min(100,a)/100),12,6); c.fill(); y+=38;
+  }
+  if(keep.length){ y+=70; text('그대로 두고 싶은 곳',P,y,34,'#1c1c1e',700); y+=58; y=wrap(keep.map(p=>p.name).join(' · '),P,y,34,'#5d7a4a',W-P*2,48); }
+  y=H-190; c.fillStyle='#e6e4df'; c.fillRect(P,y,W-P*2,2); y+=48;
+  y=wrap('원본과 보정본 사진의 얼굴 비율 차이를 계산한 참고 자료예요. 가능한 방법과 결과는 상담으로 확인해 주세요.',P,y,24,'#6b6b70',W-P*2,36);
+  text('뷰티닥터',P,H-P+8,30,'#1c1c1e',700); text('beautydoctor.co.kr',W-P,H-P+8,26,'#6b6b70',400,'right');
+  return cv;
+}
+function shareCode(){ const {r}=lastResult; return [r.same?1:0,...METRICS.map(m=>Math.round((r.pct[m.id]||0)*100))].join('.'); }
+function parseShare(code){
+  const a=code.split('.').map(Number); if(a.length!==METRICS.length+1 || a.some(n=>!Number.isFinite(n))) return null;
+  const same=a[0]===1, pct={skin:0}; METRICS.forEach((m,i)=>pct[m.id]=Math.max(-100,Math.min(100,a[i+1]/100)));
+  return {pct, same, hits:hitsFor(pct,same?1:1.6), warns:[]};
+}
+async function shareSheet(){
+  const say=t=>{ $('sstatus').textContent=t; };
+  const cv=buildSheet(true), blob=await new Promise(ok=>cv.toBlob(ok,'image/jpeg',0.92)), file=new File([blob],'beautydoctor-request.jpg',{type:'image/jpeg'});
+  try{
+    if(navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file], title:'상담 요청서'}); say(''); return; }
+  }catch(e){ if(e.name==='AbortError') return; }
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=file.name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  say('상담 요청서를 사진으로 저장했어요.');
+}
+async function shareLink(){
+  const say=t=>{ $('sstatus').textContent=t; };
+  const {chg}=lastResult, url=location.origin+location.pathname+'#r='+shareCode();
+  const text=chg.length?`보정 사진을 분석해 봤더니 ${METRICS.length}곳 중 ${chg.length}곳만 바꾸면 된대요.`:'보정 사진을 분석해 봤더니 얼굴 모양은 그대로가 좋대요.';
+  try{ if(navigator.share){ await navigator.share({title:'내 보정 사진, 시술로 치면?', text, url}); return; } }catch(e){ if(e.name==='AbortError') return; }
+  try{ await navigator.clipboard.writeText(url); say('링크를 복사했어요. 사진은 포함되지 않아요.'); }catch(e){ say(url); }
+}
+function openShared(){
+  if(!location.hash.startsWith('#r=')) return;
+  const m=parseShare(decodeURIComponent(location.hash.slice(3))); if(m){ setMode('compare'); showCompare(m); }
+}
+
 // 결과 전 '분석 중' 연출
 let analysisRun=0;
 async function playAnalysis(){
@@ -834,15 +915,18 @@ function init(){
     e.target.checked?est.sel.add(id):est.sel.delete(id); el.classList.toggle('on',e.target.checked); renderTotal(); });
   $('elist').addEventListener('input',e=>{ if(e.target.type!=='number') return; const el=e.target.closest('.eitem');
     est.mine[el.dataset.id]=Math.max(0,+e.target.value||0); paintMine(el); renderTotal(); });
+  $('mkSheet').addEventListener('click',shareSheet); $('shLink').addEventListener('click',shareLink);
   $('reset').addEventListener('click',resetAll);
   $('save').addEventListener('click',savePair);
   const hold=$('hold'), on=e=>{ e.preventDefault(); render(true); $('badge').style.display='block'; }, off=()=>{ render(); $('badge').style.display='none'; };
   hold.addEventListener('pointerdown',on); for(const ev of ['pointerup','pointerleave','pointercancel']) hold.addEventListener(ev,off);
   // 테스트·외부 연동용
-  window.faceSim={ state, loadFile, render, resetAll, SLIDERS, RULES, cmp, runCompare, METRICS, COMPARE_RULES, PRICES, est, openEstimate,
+  window.faceSim={ state, loadFile, render, resetAll, SLIDERS, RULES, cmp, runCompare, METRICS, COMPARE_RULES, PRICES, est, openEstimate, buildSheet, shareCode,
     set:(id,v)=>{ state.values[id]=v; $('s_'+id).value=v; $('v_'+id).textContent=v; render(); updateResult(); } };
 }
 init();
+openShared();
+window.addEventListener('hashchange',openShared);
 </script>
 </body>
 </html>
