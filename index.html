@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>뷰티닥터 보정 사진 분석 (시제품)</title>
+<style>
+  :root { --ink:#1c1c1e; --sub:#6b6b70; --line:#e6e4df; --bg:#faf9f7; --accent:#b0845a; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:520px; margin:0 auto; padding:16px 16px 48px; }
+  h1 { font-size:20px; margin:8px 0 4px; }
+  p.lead { color:var(--sub); font-size:14px; margin:0 0 16px; line-height:1.5; }
+  .stage { position:relative; background:#eee; border-radius:16px; overflow:hidden; aspect-ratio:3/4; display:flex; align-items:center; justify-content:center; }
+  .stage canvas { width:100%; height:100%; object-fit:contain; display:block; touch-action:none; }
+  .stage .empty { position:absolute; inset:0; display:flex; flex-direction:column; gap:12px; align-items:center; justify-content:center; text-align:center; padding:24px; color:var(--sub); font-size:14px; background:#f1efea; }
+  .badge { position:absolute; left:12px; top:12px; background:rgba(0,0,0,.55); color:#fff; font-size:12px; padding:4px 10px; border-radius:99px; display:none; }
+  button, label.btn { font:inherit; border:0; border-radius:12px; padding:13px 16px; font-size:15px; font-weight:600; cursor:pointer; }
+  .primary { background:var(--ink); color:#fff; }
+  .ghost { background:#fff; color:var(--ink); border:1px solid var(--line); }
+  .row { display:flex; gap:8px; margin:12px 0; }
+  .row > * { flex:1; text-align:center; }
+  .tabs { display:flex; gap:6px; overflow-x:auto; margin:16px 0 4px; padding-bottom:4px; }
+  .tabs button { flex:0 0 auto; padding:8px 14px; border-radius:99px; background:#fff; border:1px solid var(--line); font-size:14px; font-weight:500; }
+  .tabs button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .slider { padding:10px 0; }
+  .slider .top { display:flex; justify-content:space-between; font-size:14px; margin-bottom:6px; }
+  .slider .top span:last-child { color:var(--sub); font-variant-numeric:tabular-nums; }
+  input[type=range] { width:100%; accent-color:var(--accent); height:28px; }
+  .result { margin-top:20px; display:none; }
+  .result h2 { font-size:16px; margin:0 0 8px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:8px; }
+  .card b { display:block; font-size:15px; margin-bottom:4px; }
+  .card span { font-size:13px; color:var(--sub); line-height:1.5; display:block; }
+  .card .price { color:var(--accent); font-weight:600; margin-top:6px; }
+  .note { font-size:12px; color:var(--sub); line-height:1.6; margin-top:12px; }
+  .status { font-size:13px; color:var(--sub); min-height:20px; margin-top:8px; text-align:center; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .tile { position:relative; background:#f1efea; border-radius:14px; overflow:hidden; aspect-ratio:3/4; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+  .tile canvas { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:none; }
+  .tile .ph { text-align:center; font-size:13px; color:var(--sub); padding:12px; line-height:1.5; }
+  .tile .ph b { display:block; color:var(--ink); font-size:15px; margin-bottom:4px; }
+  .tile .tag { position:absolute; left:8px; top:8px; background:rgba(0,0,0,.55); color:#fff; font-size:12px; padding:3px 9px; border-radius:99px; display:none; }
+  .tile.has canvas, .tile.has .tag { display:block; } .tile.has .ph { display:none; }
+  .delta { display:flex; align-items:center; gap:10px; font-size:14px; padding:7px 0; }
+  .delta .nm { flex:0 0 84px; } .delta .pc { flex:0 0 52px; text-align:right; font-variant-numeric:tabular-nums; font-weight:600; }
+  .delta .bar { flex:1; height:6px; background:var(--line); border-radius:3px; position:relative; }
+  .delta .bar i { position:absolute; top:0; bottom:0; background:var(--accent); border-radius:3px; }
+  .delta .bar:after { content:''; position:absolute; left:50%; top:-3px; bottom:-3px; width:1px; background:#bbb; }
+  .warn { background:#fff6e5; border:1px solid #f0dcb4; border-radius:12px; padding:10px 12px; font-size:13px; line-height:1.5; margin:12px 0; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>내 보정 사진, 시술로 치면?</h1>
+  <p class="lead">사진은 이 기기 안에서만 처리되고 어디에도 전송·저장되지 않아요.</p>
+
+  <div class="tabs" id="modes">
+    <button data-m="compare" class="on">보정 사진으로 알아보기</button>
+    <button data-m="edit">직접 바꿔보기</button>
+  </div>
+
+  <section id="modeCompare">
+    <p class="lead" style="margin-top:12px">보정앱에서 만든 사진과 원본을 올리면, 어디가 얼마나 달라졌는지 읽어 드려요. 같은 사진의 원본과 보정본일 때 가장 정확해요.</p>
+    <div class="pair">
+      <label class="tile" id="tileA"><canvas></canvas><span class="tag">원본</span>
+        <span class="ph"><b>원본 사진</b>보정하기 전 사진<br>(없으면 지금 찍은 정면 사진)</span><input id="fileA" type="file" accept="image/*" hidden></label>
+      <label class="tile" id="tileB"><canvas></canvas><span class="tag">보정본</span>
+        <span class="ph"><b>보정한 사진</b>보정앱에서 저장한 사진</span><input id="fileB" type="file" accept="image/*" hidden></label>
+    </div>
+    <div class="status" id="cstatus"></div>
+    <div id="cwarn" class="warn hidden"></div>
+    <div id="cresult" class="hidden">
+      <div class="result" style="display:block">
+        <h2>달라진 곳</h2>
+        <div id="deltas"></div>
+      </div>
+      <div class="result" style="display:block">
+        <h2>이런 변화를 원하는 분들이 보통 상담받는 시술</h2>
+        <div id="ccards"></div>
+        <p class="note">두 사진의 얼굴 비율 차이를 계산한 참고 정보이며 실제 시술 결과나 진단이 아닙니다. 가능한 시술과 결과는 전문의 상담으로만 확인할 수 있습니다.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="modeEdit" class="hidden">
+  <div class="stage">
+    <canvas id="view"></canvas>
+    <div class="badge" id="badge">원본</div>
+    <div class="empty" id="empty">
+      <div>정면 얼굴 사진을 올려 주세요.<br>머리카락이 얼굴을 가리지 않게, 밝은 곳에서.</div>
+      <label class="btn primary">사진 선택 / 촬영<input id="file" type="file" accept="image/*" hidden></label>
+    </div>
+  </div>
+  <div class="status" id="status"></div>
+
+  <div id="controls" class="hidden">
+    <div class="row">
+      <button class="ghost" id="hold">누르는 동안 원본 보기</button>
+      <button class="ghost" id="reset">처음으로</button>
+    </div>
+    <div class="tabs" id="tabs"></div>
+    <div id="sliders"></div>
+    <div class="row">
+      <label class="btn ghost">다른 사진<input id="file2" type="file" accept="image/*" hidden></label>
+      <button class="primary" id="save">전후 사진 저장</button>
+    </div>
+
+    <div class="result" id="result">
+      <h2>이런 변화를 원하는 분들이 보통 상담받는 시술</h2>
+      <div id="cards"></div>
+      <p class="note">이 화면은 사진을 변형한 참고 이미지이며 실제 시술 결과가 아닙니다. 진단이나 시술 권유가 아니고, 가능한 시술과 결과는 전문의 상담으로만 확인할 수 있습니다.</p>
+    </div>
+  </div>
+  </section>
+</main>
+
+<script type="module">
+/* ============================================================
+   설정: 운영 시에는 아래 3개 파일을 자체 서버에 올리고 경로만 바꾸면 됨
+   ============================================================ */
+const CONFIG = Object.assign({
+  visionJs:  'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs',
+  wasmDir:   'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm',
+  model:     'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
+  maxSide:   1280,            // 처리 해상도 상한 (긴 변 px)
+}, window.FACE_SIM_CONFIG || {});
+
+/* ============================================================
+   1. 슬라이더 정의
+   값은 -100 ~ +100. warp(lm, v, U) 가 변형 제어점 목록을 돌려준다.
+   lm: 랜드마크 픽셀 좌표 배열, v: -1~1, U: 얼굴 기준 단위(축·크기)
+   제어점 종류
+     move  : c 주변 r 안의 픽셀을 d 만큼 민다
+     scale : c 주변 r 안을 s 만큼 확대(+)/축소(-)
+   ============================================================ */
+const SLIDERS = [
+  { id:'noseWidth', group:'코', name:'콧볼 폭', min:-100, max:40,
+    warp:(L,v,U)=>[
+      move(L[129], mul(U.right,  v*-0.045*U.w), U.w*0.10),
+      move(L[358], mul(U.right,  v* 0.045*U.w), U.w*0.10),
+      move(L[98],  mul(U.right,  v*-0.020*U.w), U.w*0.07),
+      move(L[327], mul(U.right,  v* 0.020*U.w), U.w*0.07) ] },
+  { id:'noseTip', group:'코', name:'코끝 높이', min:-60, max:100,
+    warp:(L,v,U)=>[
+      move(L[4], mul(U.up, v*0.040*U.w), U.w*0.11),
+      move(L[2], mul(U.up, v*0.030*U.w), U.w*0.09) ] },
+  { id:'noseLen', group:'코', name:'코 크기', min:-100, max:60,
+    warp:(L,v,U)=>[ scale(mid(L[4],L[195]), v*0.14, U.w*0.17) ] },
+
+  { id:'jaw', group:'턱·윤곽', name:'턱선 (갸름하게)', min:0, max:100,
+    warp:(L,v,U)=>{
+      const out=[]; const k=v*0.060*U.w;
+      for (const [i,g] of [[172,1],[136,1],[150,.8],[58,.7],[149,.45]]) out.push(move(L[i], mul(U.right,  k*g), U.w*0.22));
+      for (const [i,g] of [[397,1],[365,1],[379,.8],[288,.7],[378,.45]]) out.push(move(L[i], mul(U.right, -k*g), U.w*0.22));
+      return out; } },
+  { id:'chin', group:'턱·윤곽', name:'턱 길이', min:-100, max:100,
+    warp:(L,v,U)=>[
+      move(L[152], mul(U.up, v*-0.060*U.w), U.w*0.26),
+      move(L[148], mul(U.up, v*-0.030*U.w), U.w*0.16),
+      move(L[377], mul(U.up, v*-0.030*U.w), U.w*0.16) ] },
+  { id:'cheek', group:'턱·윤곽', name:'광대 (줄이기)', min:0, max:100,
+    warp:(L,v,U)=>{
+      const k=v*0.045*U.w;
+      return [ move(L[227], mul(U.right,  k), U.w*0.20), move(L[116], mul(U.right,  k*.6), U.w*0.16),
+               move(L[447], mul(U.right, -k), U.w*0.20), move(L[345], mul(U.right, -k*.6), U.w*0.16) ]; } },
+
+  { id:'eye', group:'눈·입술', name:'눈 크기', min:-40, max:100,
+    warp:(L,v,U)=>[
+      scale(mid(L[33], L[133]), v*0.22, dist(L[33], L[133])*0.95),
+      scale(mid(L[362],L[263]), v*0.22, dist(L[362],L[263])*0.95) ] },
+  { id:'lip', group:'눈·입술', name:'입술 볼륨', min:-40, max:100,
+    warp:(L,v,U)=>[
+      scale(mid(L[0], L[13]), v*0.30, U.w*0.065), scale(mid(L[37], L[82]),  v*0.22, U.w*0.05), scale(mid(L[267],L[312]), v*0.22, U.w*0.05),
+      scale(mid(L[14],L[17]), v*0.30, U.w*0.075), scale(mid(L[84], L[87]),  v*0.22, U.w*0.055), scale(mid(L[314],L[317]), v*0.22, U.w*0.055) ] },
+
+  { id:'lift', group:'리프팅', name:'처진 턱선 올리기', min:0, max:100,
+    warp:(L,v,U)=>{
+      const k=v*0.045*U.w;
+      const dl=add(mul(U.up,k), mul(U.right,-k*.35)), dr=add(mul(U.up,k), mul(U.right, k*.35));
+      return [ move(L[150], dl, U.w*0.20), move(L[136], dl, U.w*0.20), move(L[214], mul(dl,.7), U.w*0.18),
+               move(L[379], dr, U.w*0.20), move(L[365], dr, U.w*0.20), move(L[434], mul(dr,.7), U.w*0.18) ]; } },
+  { id:'midlift', group:'리프팅', name:'볼·팔자 올리기', min:0, max:100,
+    warp:(L,v,U)=>{
+      const k=v*0.035*U.w;
+      const dl=add(mul(U.up,k), mul(U.right,-k*.5)), dr=add(mul(U.up,k), mul(U.right, k*.5));
+      return [ move(L[205], dl, U.w*0.17), move(L[207], mul(dl,.8), U.w*0.15),
+               move(L[425], dr, U.w*0.17), move(L[427], mul(dr,.8), U.w*0.15) ]; } },
+];
+
+/* ============================================================
+   2. 변화량 → 시술 정보 규칙표  (!! 의학 감수 전 초안 !!)
+   when(v): 슬라이더 값(-100~100)이 이 조건이면 카드를 보여준다.
+   price 는 비워 둠 → 견적 확인기 데이터와 연결할 자리
+   ============================================================ */
+const RULES = [
+  { slider:'noseWidth', when:v=>v<=-25, title:'콧볼 축소', desc:'콧볼의 폭을 줄이는 수술적 방법이 주로 상담됩니다.' },
+  { slider:'noseTip',   when:v=>v>=25,  title:'코끝 성형', desc:'코끝의 높이와 모양은 연골을 다루는 수술로 상담되는 경우가 많습니다.' },
+  { slider:'noseLen',   when:v=>v<=-30, title:'코 축소 상담', desc:'코 전체 크기를 줄이는 것은 구조에 따라 가능 범위가 크게 다릅니다.' },
+  { slider:'jaw',   when:v=>v>=15 && v<50, title:'사각턱 보톡스', desc:'근육이 발달해 넓어 보이는 경우 주사 시술이 먼저 상담됩니다.' },
+  { slider:'jaw',   when:v=>v>=50,         title:'윤곽(사각턱) 상담', desc:'변화 폭이 크면 뼈를 다루는 수술 상담이 필요할 수 있습니다.' },
+  { slider:'chin',  when:v=>v>=20 && v<60, title:'턱끝 필러', desc:'턱끝을 조금 길게·앞으로 보이게 하는 주사 시술입니다.' },
+  { slider:'chin',  when:v=>v>=60,         title:'턱끝 보형물·전진술 상담', desc:'변화 폭이 크면 수술적 방법이 상담됩니다.' },
+  { slider:'chin',  when:v=>v<=-25,        title:'턱끝 축소 상담', desc:'턱 길이를 줄이는 것은 수술 영역입니다.' },
+  { slider:'cheek', when:v=>v>=30, title:'광대 축소 상담', desc:'광대 폭을 줄이는 것은 대부분 수술 영역입니다.' },
+  { slider:'eye',   when:v=>v>=25, title:'눈매 교정·트임 상담', desc:'눈이 커 보이게 하는 방법은 눈 구조에 따라 달라집니다.' },
+  { slider:'lip',   when:v=>v>=25, title:'입술 필러', desc:'입술 볼륨을 더하는 주사 시술입니다.' },
+  { slider:'lift',  when:v=>v>=15 && v<60, title:'리프팅 시술 (실·초음파·고주파)', desc:'처진 턱선을 정리하는 비수술 리프팅이 먼저 상담됩니다.' },
+  { slider:'lift',  when:v=>v>=60,         title:'안면거상 상담', desc:'처짐이 큰 경우 수술적 리프팅 상담이 필요할 수 있습니다.' },
+  { slider:'midlift', when:v=>v>=20, title:'볼·팔자 리프팅 / 필러', desc:'중안면 처짐과 팔자 주름은 리프팅과 볼륨 시술이 함께 상담됩니다.' },
+];
+
+/* ============================================================
+   3. 벡터 도우미
+   ============================================================ */
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1]], sub=(a,b)=>[a[0]-b[0],a[1]-b[1]], mul=(a,k)=>[a[0]*k,a[1]*k];
+const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2], dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+const norm=a=>{const l=Math.hypot(a[0],a[1])||1;return [a[0]/l,a[1]/l];};
+const move =(c,d,r)=>({t:0,c,r,d});
+const scale=(c,s,r)=>({t:1,c,r,d:[s,0]});
+
+/* ============================================================
+   4. WebGL 변형 렌더러
+   출력 픽셀 p 에 대해 모든 제어점의 변위를 더한 뒤 원본에서 역방향 샘플링
+   ============================================================ */
+const MAXC = 48;
+const VS = `attribute vec2 a; varying vec2 uv; void main(){ uv=a*0.5+0.5; gl_Position=vec4(a,0.,1.); }`;
+const FS = `precision highp float;
+varying vec2 uv; uniform sampler2D tex; uniform vec2 size; uniform int n;
+uniform vec4 cr[${MAXC}];   // cx, cy, r, type
+uniform vec2 dv[${MAXC}];   // move: dx,dy  /  scale: s,0
+void main(){
+  vec2 p = vec2(uv.x, 1.0-uv.y)*size;
+  vec2 off = vec2(0.0);
+  for(int i=0;i<${MAXC};i++){
+    if(i>=n) break;
+    vec2 q = p - cr[i].xy;
+    float t = length(q)/cr[i].z;
+    if(t<1.0){
+      float w = 1.0 - t*t; w = w*w;
+      if(cr[i].w<0.5) off -= dv[i]*w;          // move
+      else            off -= q*dv[i].x*w;      // scale
+    }
+  }
+  vec2 s = (p+off)/size;
+  gl_FragColor = texture2D(tex, vec2(s.x, s.y));
+}`;
+
+class Warper {
+  constructor(canvas){
+    this.canvas=canvas;
+    const gl=this.gl=canvas.getContext('webgl',{preserveDrawingBuffer:true, premultipliedAlpha:false});
+    if(!gl) throw new Error('WebGL을 쓸 수 없는 기기입니다.');
+    const sh=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);
+      if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));return s;};
+    const pr=this.pr=gl.createProgram();
+    gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS)); gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS)); gl.linkProgram(pr);
+    if(!gl.getProgramParameter(pr,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
+    gl.useProgram(pr);
+    const buf=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+    const loc=gl.getAttribLocation(pr,'a'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+    this.u={ size:gl.getUniformLocation(pr,'size'), n:gl.getUniformLocation(pr,'n'),
+             cr:gl.getUniformLocation(pr,'cr'), dv:gl.getUniformLocation(pr,'dv') };
+    this.tex=gl.createTexture();
+  }
+  setImage(src){            // src: 캔버스(이미 크기 조정됨)
+    const gl=this.gl; this.canvas.width=src.width; this.canvas.height=src.height;
+    gl.viewport(0,0,src.width,src.height);
+    gl.bindTexture(gl.TEXTURE_2D,this.tex);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);
+    for (const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D,k,v);
+    gl.uniform2f(this.u.size,src.width,src.height);
+  }
+  draw(controls){
+    const gl=this.gl, n=Math.min(controls.length,MAXC);
+    const cr=new Float32Array(MAXC*4), dv=new Float32Array(MAXC*2);
+    for(let i=0;i<n;i++){ const c=controls[i]; cr.set([c.c[0],c.c[1],Math.max(c.r,1),c.t],i*4); dv.set(c.d,i*2); }
+    gl.uniform1i(this.u.n,n); gl.uniform4fv(this.u.cr,cr); gl.uniform2fv(this.u.dv,dv);
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  }
+}
+
+/* ============================================================
+   5. 얼굴 랜드마크 (MediaPipe Face Landmarker, 기기 안에서 실행)
+   ============================================================ */
+let landmarkerPromise=null;
+function getLandmarker(){
+  if(!landmarkerPromise) landmarkerPromise=(async()=>{
+    const vision=await import(CONFIG.visionJs);
+    const files=await vision.FilesetResolver.forVisionTasks(CONFIG.wasmDir);
+    return vision.FaceLandmarker.createFromOptions(files,{
+      baseOptions:{ modelAssetPath:CONFIG.model, delegate:'CPU' }, runningMode:'IMAGE', numFaces:2 });
+  })();
+  return landmarkerPromise;
+}
+
+/* ============================================================
+   6. 화면 로직
+   ============================================================ */
+const $=id=>document.getElementById(id);
+const state={ src:null, L:null, U:null, values:{}, group:SLIDERS[0].group, warper:null };
+const setStatus=t=>{ $('status').textContent=t||''; };
+
+function buildUI(){
+  const groups=[...new Set(SLIDERS.map(s=>s.group))];
+  $('tabs').innerHTML=groups.map(g=>`<button data-g="${g}">${g}</button>`).join('');
+  $('sliders').innerHTML=SLIDERS.map(s=>`
+    <div class="slider" data-g="${s.group}">
+      <div class="top"><span>${s.name}</span><span id="v_${s.id}">0</span></div>
+      <input type="range" id="s_${s.id}" min="${s.min}" max="${s.max}" value="0" step="1">
+    </div>`).join('');
+  for(const s of SLIDERS){ state.values[s.id]=0;
+    $('s_'+s.id).addEventListener('input',e=>{ state.values[s.id]=+e.target.value; $('v_'+s.id).textContent=e.target.value; render(); updateResult(); }); }
+  $('tabs').addEventListener('click',e=>{ const g=e.target.dataset.g; if(g){ state.group=g; showGroup(); } });
+  showGroup();
+}
+function showGroup(){
+  for(const b of $('tabs').children) b.classList.toggle('on',b.dataset.g===state.group);
+  for(const d of $('sliders').children) d.classList.toggle('hidden',d.dataset.g!==state.group);
+}
+function currentControls(){
+  if(!state.L) return [];
+  let out=[];
+  for(const s of SLIDERS){ const v=state.values[s.id]; if(v) out=out.concat(s.warp(state.L, v/100, state.U)); }
+  return out;
+}
+function render(original=false){ state.warper.draw(original?[]:currentControls()); }
+function updateResult(){
+  const hits=RULES.filter(r=>r.when(state.values[r.slider]));
+  $('result').style.display=hits.length?'block':'none';
+  $('cards').innerHTML=hits.map(r=>`<div class="card"><b>${r.title}</b><span>${r.desc}</span>${r.price?`<span class="price">${r.price}</span>`:''}</div>`).join('');
+  // 다른 화면(견적 확인기, 병원 목록)과 연결할 때 쓰는 이벤트
+  window.dispatchEvent(new CustomEvent('facesim:change',{detail:{values:{...state.values}, treatments:hits.map(r=>r.title)}}));
+}
+function resetAll(){
+  for(const s of SLIDERS){ state.values[s.id]=0; $('s_'+s.id).value=0; $('v_'+s.id).textContent='0'; }
+  render(); updateResult();
+}
+
+async function readFace(file, say){
+  say('사진을 불러오는 중…');
+  const img=await new Promise((ok,no)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=()=>no(new Error('이미지를 열 수 없습니다.')); i.src=URL.createObjectURL(file); });
+  const k=Math.min(1, CONFIG.maxSide/Math.max(img.naturalWidth,img.naturalHeight));
+  const src=document.createElement('canvas'); src.width=Math.round(img.naturalWidth*k); src.height=Math.round(img.naturalHeight*k);
+  src.getContext('2d',{willReadFrequently:true}).drawImage(img,0,0,src.width,src.height); URL.revokeObjectURL(img.src);
+  say('얼굴을 찾는 중… (처음 한 번은 몇 초 걸려요)');
+  const lm=await getLandmarker();
+  const res=lm.detect(src);
+  if(!res.faceLandmarks.length) throw new Error('얼굴을 찾지 못했어요. 정면에서 밝게 찍은 사진으로 다시 해주세요.');
+  if(res.faceLandmarks.length>1) throw new Error('한 사람만 나온 사진으로 해주세요.');
+  const L=res.faceLandmarks[0].map(p=>[p.x*src.width,p.y*src.height]);
+  const w=dist(L[234],L[454]);
+  const yaw=(dist(L[1],L[234])-dist(L[1],L[454]))/w;      // 좌우로 돌린 정도 (0 = 정면)
+  say('');
+  return {src,L,w,yaw};
+}
+
+async function loadFile(file){
+  if(!file) return;
+  try{
+    const {src,L,w,yaw}=await readFace(file,setStatus);
+    // 얼굴 기준 단위: 가로축(이미지 왼→오), 세로축(턱→이마), 얼굴 폭
+    const right=norm(sub(L[454],L[234])), up=norm(sub(L[10],L[152]));
+    state.src=src; state.L=L; state.U={right,up,w};
+    state.warper.setImage(src);
+    document.querySelector('.stage').style.aspectRatio=src.width+' / '+src.height;
+    $('empty').classList.add('hidden'); $('controls').classList.remove('hidden');
+    resetAll();
+    setStatus(Math.abs(yaw)>0.22?'얼굴이 옆을 보고 있어 결과가 어색할 수 있어요. 정면 사진을 권해요.':'');
+  }catch(e){ console.error(e); setStatus(e.message); }
+}
+
+/* ============================================================
+   7. 보정 사진 비교: 원본과 보정본의 얼굴 비율 차이를 계산
+   기준 길이는 눈동자 사이 거리(보정앱이 거의 건드리지 않는 값)
+   ============================================================ */
+const METRICS = [
+  { id:'noseWidth', name:'콧볼 폭',  f:L=>dist(L[129],L[358]) },
+  { id:'noseLen',   name:'코 길이',  f:L=>dist(L[168],L[2]) },
+  { id:'jaw',       name:'턱선 폭',  f:L=>(dist(L[172],L[397])+dist(L[136],L[365]))/2 },
+  { id:'cheek',     name:'광대 폭',  f:L=>dist(L[227],L[447]) },
+  { id:'chin',      name:'턱 길이',  f:L=>dist(mid(L[61],L[291]),L[152]) },
+  { id:'eye',       name:'눈 크기',  f:L=>(Math.sqrt(dist(L[33],L[133])*dist(L[159],L[145]))+Math.sqrt(dist(L[362],L[263])*dist(L[386],L[374])))/2 },
+  { id:'lip',       name:'입술 두께', f:L=>dist(L[0],L[13])+dist(L[14],L[17]) },
+];
+/* 변화율(%) → 시술 정보  (!! 의학 감수 전 초안 !!)
+   dir: -1 줄어듦 / +1 커짐,  min~max: 변화율 절댓값 구간(%) */
+const COMPARE_RULES = [
+  { m:'noseWidth', dir:-1, min:5,          title:'콧볼 축소', desc:'콧볼의 폭을 줄이는 수술적 방법이 주로 상담됩니다.' },
+  { m:'noseLen',   dir:-1, min:5,          title:'코끝·코 길이 상담', desc:'코 길이와 코끝 위치는 연골을 다루는 수술로 상담되는 경우가 많습니다.' },
+  { m:'jaw',       dir:-1, min:4, max:9,   title:'사각턱 보톡스', desc:'근육이 발달해 넓어 보이는 경우 주사 시술이 먼저 상담됩니다.' },
+  { m:'jaw',       dir:-1, min:9,          title:'윤곽(사각턱) 상담', desc:'변화 폭이 크면 뼈를 다루는 수술 상담이 필요할 수 있습니다.' },
+  { m:'cheek',     dir:-1, min:4,          title:'광대 축소 상담', desc:'광대 폭을 줄이는 것은 대부분 수술 영역입니다.' },
+  { m:'chin',      dir:+1, min:5, max:12,  title:'턱끝 필러', desc:'턱끝을 조금 길게·앞으로 보이게 하는 주사 시술입니다.' },
+  { m:'chin',      dir:+1, min:12,         title:'턱끝 보형물·전진술 상담', desc:'변화 폭이 크면 수술적 방법이 상담됩니다.' },
+  { m:'chin',      dir:-1, min:5,          title:'턱끝 축소 상담', desc:'턱 길이를 줄이는 것은 수술 영역입니다.' },
+  { m:'eye',       dir:+1, min:4,          title:'눈매 교정·트임 상담', desc:'눈이 커 보이게 하는 방법은 눈 구조에 따라 달라집니다.' },
+  { m:'lip',       dir:+1, min:5,          title:'입술 필러', desc:'입술 볼륨을 더하는 주사 시술입니다.' },
+  { m:'skin',      dir:-1, min:45,         title:'피부결·잡티 시술 상담', desc:'피부를 매끈하게 보정하셨어요. 레이저·스킨부스터 등 피부결 시술이 상담됩니다.' },
+];
+const cmp={A:null,B:null};
+
+function measure(face){
+  const L=face.L, ipd=dist(L[468],L[473]), out={};
+  for(const m of METRICS) out[m.id]=m.f(L)/ipd;
+  out.skin=skinTexture(face.src,L,ipd);
+  return out;
+}
+// 볼 피부의 잔결 정도(값이 작을수록 매끈). 두 사진을 같은 크기로 맞춰 비교한다.
+function skinTexture(src,L,ipd){
+  const N=40, tmp=document.createElement('canvas'); tmp.width=tmp.height=N; const c=tmp.getContext('2d',{willReadFrequently:true});
+  let sum=0;
+  for(const i of [205,425]){
+    const r=ipd*0.22; c.drawImage(src,L[i][0]-r,L[i][1]-r,r*2,r*2,0,0,N,N);
+    const d=c.getImageData(0,0,N,N).data, g=new Float32Array(N*N); let mean=0;
+    for(let k=0;k<N*N;k++){ g[k]=.299*d[k*4]+.587*d[k*4+1]+.114*d[k*4+2]; mean+=g[k]; } mean/=N*N;
+    let v=0,n=0;
+    for(let y=1;y<N-1;y++) for(let x=1;x<N-1;x++){ const k=y*N+x, lap=4*g[k]-g[k-1]-g[k+1]-g[k-N]-g[k+N]; v+=lap*lap; n++; }
+    sum+=Math.sqrt(v/n)/(mean||1);
+  }
+  return sum/2;
+}
+// 같은 사진(원본·보정본)인지: 눈동자 기준으로 겹친 뒤 이마·미간 점이 얼마나 어긋나는지
+function sameShot(A,B){
+  const a0=A.L[468],a1=A.L[473],b0=B.L[468],b1=B.L[473];
+  const va=sub(a1,a0), vb=sub(b1,b0), sc=Math.hypot(...va)/Math.hypot(...vb), rot=Math.atan2(va[1],va[0])-Math.atan2(vb[1],vb[0]);
+  const cs=Math.cos(rot)*sc, sn=Math.sin(rot)*sc, ipd=Math.hypot(...va);
+  let e=0; const ids=[9,168,6,107,336,70,300,151];
+  for(const i of ids){ const q=sub(B.L[i],b0), t=[a0[0]+q[0]*cs-q[1]*sn, a0[1]+q[0]*sn+q[1]*cs]; e+=dist(t,A.L[i]); }
+  return e/ids.length/ipd;
+}
+/* 같은 사진의 원본·보정본이면, 랜드마크 대신 '원본의 이 조각이 보정본에서 어디로 갔나'를
+   직접 찾아서 이동량을 잰다. 얼굴 인식 모델의 오차와 무관해서 훨씬 정밀하다. */
+const WK={ ipd:120, W:384, H:456, h:14, R:20 };       // 작업 해상도(눈동자 거리 120px), 조각 반크기, 탐색 범위
+const PROBES=[129,358,2,172,397,136,365,227,447,61,291,152,33,133,159,145,362,263,386,374,0,13,14,17];
+function grayFrame(src,m){                              // m: [a,b,c,d,e,f] 원본좌표→작업좌표
+  const cv=document.createElement('canvas'); cv.width=WK.W; cv.height=WK.H; const c=cv.getContext('2d',{willReadFrequently:true});
+  c.imageSmoothingQuality='high'; c.setTransform(...m); c.drawImage(src,0,0);
+  const d=c.getImageData(0,0,WK.W,WK.H).data, g=new Float32Array(WK.W*WK.H);
+  for(let k=0;k<g.length;k++) g[k]=.299*d[k*4]+.587*d[k*4+1]+.114*d[k*4+2];
+  return g;
+}
+function matchPatch(gA,gB,x0,y0){
+  const {W,H,h,R}=WK, x=Math.round(x0), y=Math.round(y0);
+  if(x-h-R<0||y-h-R<0||x+h+R>=W||y+h+R>=H) return null;
+  const n=(2*h+1)**2; let ma=0; for(let j=-h;j<=h;j++) for(let i=-h;i<=h;i++) ma+=gA[(y+j)*W+x+i]; ma/=n;
+  let va=0; for(let j=-h;j<=h;j++) for(let i=-h;i<=h;i++){ const t=gA[(y+j)*W+x+i]-ma; va+=t*t; }
+  if(va/n<4) return null;                               // 무늬가 없는 곳은 건너뜀
+  const S=2*R+1, sc=new Float32Array(S*S); let best=-2,bx=0,by=0;
+  for(let dy=-R;dy<=R;dy++) for(let dx=-R;dx<=R;dx++){
+    let mb=0; for(let j=-h;j<=h;j++){ const o=(y+dy+j)*W+x+dx; for(let i=-h;i<=h;i++) mb+=gB[o+i]; } mb/=n;
+    let vb=0,cv=0; for(let j=-h;j<=h;j++){ const oa=(y+j)*W+x, ob=(y+dy+j)*W+x+dx; for(let i=-h;i<=h;i++){ const tb=gB[ob+i]-mb; vb+=tb*tb; cv+=(gA[oa+i]-ma)*tb; } }
+    const z=cv/Math.sqrt(va*vb+1e-6); sc[(dy+R)*S+dx+R]=z; if(z>best){best=z;bx=dx;by=dy;}
+  }
+  if(best<0.45) return null;
+  const at=(dx,dy)=>Math.abs(dx)>R||Math.abs(dy)>R?best:sc[(dy+R)*S+dx+R];
+  const sub1=(l,c,r)=>{ const den=l-2*c+r; return den<-1e-6? Math.max(-.5,Math.min(.5,.5*(l-r)/den)) : 0; };
+  return [bx+sub1(at(bx-1,by),best,at(bx+1,by)), by+sub1(at(bx,by-1),best,at(bx,by+1)), best];
+}
+function measureByPatches(A,B){
+  // 작업 좌표계: 원본의 눈 중심을 기준으로 얼굴만 잘라낸 틀
+  const a0=A.L[468],a1=A.L[473],b0=B.L[468],b1=B.L[473];
+  const sA=WK.ipd/dist(a0,a1), eA=mid(a0,a1), tx=WK.W/2-eA[0]*sA, ty=WK.ipd*1.4-eA[1]*sA;
+  const mA=[sA,0,0,sA,tx,ty];
+  // 보정본 → 원본 좌표로 겹치는 변환(눈동자 두 점 기준) 뒤 같은 틀에 넣는다
+  const va=sub(a1,a0), vb=sub(b1,b0), k=Math.hypot(...va)/Math.hypot(...vb), rot=Math.atan2(va[1],va[0])-Math.atan2(vb[1],vb[0]);
+  const cs=Math.cos(rot)*k, sn=Math.sin(rot)*k, ex=a0[0]-(b0[0]*cs-b0[1]*sn), ey=a0[1]-(b0[0]*sn+b0[1]*cs);
+  const mB=[sA*cs, sA*sn, -sA*sn, sA*cs, sA*ex+tx, sA*ey+ty];
+  const gA=grayFrame(A.src,mA), gB=grayFrame(B.src,mB);
+  const LA=A.L.map(p=>[p[0]*sA+tx,p[1]*sA+ty]), LB=LA.map(p=>[p[0],p[1]]);
+  // 눈동자 정렬의 미세 오차 제거: 안 바뀌는 곳(미간·이마)의 평균 이동량을 뺀다
+  let ox=0,oy=0,on=0; for(const i of [9,168,6,151,107,336]){ const d=matchPatch(gA,gB,LA[i][0],LA[i][1]); if(d){ox+=d[0];oy+=d[1];on++;} }
+  if(on){ox/=on;oy/=on;}
+  let ok=0; for(const i of PROBES){ const d=matchPatch(gA,gB,LA[i][0],LA[i][1]); if(d){ LB[i]=[LA[i][0]+d[0]-ox, LA[i][1]+d[1]-oy]; ok++; } }
+  const ma={}, mb={}; for(const m of METRICS){ ma[m.id]=m.f(LA); mb[m.id]=m.f(LB); }
+  return {ma,mb,ok};
+}
+
+function runCompare(){
+  const {A,B}=cmp; if(!A||!B) return null;
+  let ma=measure(A), mb=measure(B);
+  const misfit=sameShot(A,B), same=misfit<0.05;
+  if(same){ const r=measureByPatches(A,B); if(r.ok>=PROBES.length*0.6){ Object.assign(ma,r.ma); Object.assign(mb,r.mb); } }
+  const mouthA=dist(A.L[13],A.L[14])/dist(A.L[468],A.L[473]), mouthB=dist(B.L[13],B.L[14])/dist(B.L[468],B.L[473]);
+  const poseDiff=Math.abs(A.yaw-B.yaw), exprDiff=Math.abs(mouthA-mouthB);
+  const k=same?1:1.6;                         // 다른 사진이면 기준을 높여 오탐을 줄인다
+  const pct={}; for(const id in ma) pct[id]=(mb[id]/ma[id]-1)*100;
+  if(!same){ if(exprDiff>0.06){ pct.lip=0; pct.chin=0; } pct.skin=0; }   // 표정·화질이 다르면 믿지 않는다
+  const hits=COMPARE_RULES.filter(r=>{ const v=r.dir*pct[r.m], kk=r.m==='skin'?1:k; return v>=r.min*kk && (r.max==null || v<r.max*kk); });
+  const deltas=METRICS.map(m=>({id:m.id,name:m.name,pct:pct[m.id]})).filter(d=>Math.abs(d.pct)>=(same?2.5:5));
+  const warns=[];
+  if(!same) warns.push('두 사진이 서로 다른 사진으로 보여요. 각도·표정 차이 때문에 결과가 덜 정확할 수 있어요. 같은 사진의 원본과 보정본을 올리면 가장 정확해요.');
+  if(poseDiff>0.12) warns.push('두 사진의 얼굴 각도가 많이 달라요. 둘 다 정면 사진으로 해주세요.');
+  if(Math.abs(A.yaw)>0.22||Math.abs(B.yaw)>0.22) warns.push('옆을 본 사진은 정확도가 떨어져요.');
+  return {pct,hits,deltas,warns,same,misfit};
+}
+function showCompare(){
+  const r=runCompare(); if(!r) return;
+  $('cresult').classList.remove('hidden');
+  $('cwarn').classList.toggle('hidden',!r.warns.length); $('cwarn').innerHTML=r.warns.join('<br>');
+  $('deltas').innerHTML=r.deltas.length? r.deltas.sort((a,b)=>Math.abs(b.pct)-Math.abs(a.pct)).map(d=>{
+    const w=Math.min(50,Math.abs(d.pct)*2.5), left=d.pct<0?50-w:50;
+    return `<div class="delta"><span class="nm">${d.name}</span><span class="bar"><i style="left:${left}%;width:${w}%"></i></span><span class="pc">${d.pct>0?'+':'−'}${Math.abs(d.pct).toFixed(0)}%</span></div>`; }).join('')
+    : '<div class="card"><span>얼굴 모양에서 눈에 띄는 차이를 찾지 못했어요.</span></div>';
+  $('ccards').innerHTML=r.hits.length? r.hits.map(h=>`<div class="card"><b>${h.title}</b><span>${h.desc}</span>${h.price?`<span class="price">${h.price}</span>`:''}</div>`).join('')
+    : '<div class="card"><span>시술로 이어질 만큼 큰 변화는 없었어요.</span></div>';
+  window.dispatchEvent(new CustomEvent('facesim:compare',{detail:{pct:r.pct, treatments:r.hits.map(h=>h.title), sameShot:r.same}}));
+  return r;
+}
+async function loadCompare(which,file){
+  if(!file) return;
+  const say=t=>{ $('cstatus').textContent=t||''; };
+  try{
+    const face=await readFace(file,say); cmp[which]=face;
+    const tile=$('tile'+which), cv=tile.querySelector('canvas');
+    // 얼굴 중심으로 잘라서 미리보기
+    const cx=(face.L[234][0]+face.L[454][0])/2, cy=(face.L[10][1]+face.L[152][1])/2, h=face.w*1.9, w=h*0.75;
+    cv.width=360; cv.height=480; cv.getContext('2d').drawImage(face.src,cx-w/2,cy-h/2,w,h,0,0,360,480);
+    tile.classList.add('has');
+    if(cmp.A&&cmp.B) showCompare(); else say(which==='A'?'이제 보정한 사진을 올려 주세요.':'이제 원본 사진을 올려 주세요.');
+  }catch(e){ console.error(e); say(e.message); }
+}
+
+function savePair(){
+  // 원본 | 변경 을 나란히 붙여 저장
+  const W=state.src.width,H=state.src.height, out=document.createElement('canvas'); out.width=W*2; out.height=H;
+  const c=out.getContext('2d'); c.drawImage(state.src,0,0); render(); c.drawImage($('view'),W,0);
+  const fs=Math.round(W*0.045); c.font=`600 ${fs}px sans-serif`; c.fillStyle='rgba(0,0,0,.55)';
+  for(const [t,x] of [['원본',0],['시뮬레이션 (실제 결과 아님)',W]]){ const tw=c.measureText(t).width; c.fillStyle='rgba(0,0,0,.55)'; c.fillRect(x+fs*.6,fs*.6,tw+fs,fs*1.7); c.fillStyle='#fff'; c.fillText(t,x+fs*1.1,fs*1.8); }
+  out.toBlob(b=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='beautydoctor-simulation.jpg'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000); },'image/jpeg',0.92);
+}
+
+function init(){
+  try{ state.warper=new Warper($('view')); }catch(e){ setStatus(e.message); return; }
+  buildUI();
+  $('file').addEventListener('change',e=>{ loadFile(e.target.files[0]); e.target.value=''; });
+  $('file2').addEventListener('change',e=>{ loadFile(e.target.files[0]); e.target.value=''; });
+  $('fileA').addEventListener('change',e=>{ loadCompare('A',e.target.files[0]); e.target.value=''; });
+  $('fileB').addEventListener('change',e=>{ loadCompare('B',e.target.files[0]); e.target.value=''; });
+  $('modes').addEventListener('click',e=>{ const m=e.target.dataset.m; if(!m) return;
+    for(const b of $('modes').children) b.classList.toggle('on',b.dataset.m===m);
+    $('modeCompare').classList.toggle('hidden',m!=='compare'); $('modeEdit').classList.toggle('hidden',m!=='edit'); });
+  $('reset').addEventListener('click',resetAll);
+  $('save').addEventListener('click',savePair);
+  const hold=$('hold'), on=e=>{ e.preventDefault(); render(true); $('badge').style.display='block'; }, off=()=>{ render(); $('badge').style.display='none'; };
+  hold.addEventListener('pointerdown',on); for(const ev of ['pointerup','pointerleave','pointercancel']) hold.addEventListener(ev,off);
+  // 테스트·외부 연동용
+  window.faceSim={ state, loadFile, render, resetAll, SLIDERS, RULES, cmp, runCompare, METRICS, COMPARE_RULES,
+    set:(id,v)=>{ state.values[id]=v; $('s_'+id).value=v; $('v_'+id).textContent=v; render(); updateResult(); } };
+}
+init();
+</script>
+</body>
+</html>
