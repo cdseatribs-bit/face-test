@@ -76,6 +76,8 @@
   .part .tcard { background:var(--bg); border-radius:12px; padding:12px; margin-top:8px; }
   .part .tcard b { display:block; font-size:15px; } .part .tcard span { display:block; font-size:13px; color:var(--sub); line-height:1.5; margin-top:3px; }
   .part .tcard .avg { color:var(--ink); font-size:17px; font-weight:700; margin-top:8px; } .part .tcard .rng { color:var(--accent); font-weight:600; }
+  .nearby { background:#fff; border:1px solid var(--line); border-radius:16px; padding:18px 16px; margin-top:20px; text-align:center; }
+  .nearby .q { font-size:16px; font-weight:700; } .nearby .s { font-size:13px; color:var(--sub); margin-top:6px; line-height:1.5; }
   .linkbtn { background:none; color:var(--sub); text-decoration:underline; font-size:13px; font-weight:500; padding:10px 0 0; }
   .fade { animation:fade .5s ease both; }
   @keyframes fade { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
@@ -134,6 +136,11 @@
         <div class="card" id="parts" style="padding:4px 14px"></div>
       </div>
       <button class="primary wide hidden" id="callEst"></button>
+      <div class="nearby" id="nearC">
+        <div class="q">지금 계신 곳에서 가까운 병원을 볼까요?</div>
+        <div class="s">가까운 순서로 보여드려요. 상담만 받아 봐도 괜찮아요.</div>
+        <button class="primary wide" data-map>내 주변 병원 보기</button>
+      </div>
       <p class="note">두 사진의 얼굴 비율 차이를 계산한 참고 정보이며 실제 시술 결과나 진단, 시술 권유가 아닙니다. 가능한 시술과 결과는 전문의 상담으로만 확인할 수 있습니다.</p>
     </div>
   </section>
@@ -174,6 +181,11 @@
     <p class="lead" style="margin-top:12px">시술별로 보통 얼마 정도인지 보여드려요. 상담에서 받은 금액을 넣으면 보통 범위의 어디쯤인지도 알 수 있어요.</p>
     <div class="total" id="etotal"></div>
     <div id="elist"></div>
+    <div class="nearby" id="nearE">
+        <div class="q">이 견적, 가까운 병원에서 직접 물어볼까요?</div>
+        <div class="s">가까운 순서로 보여드려요. 받은 견적은 여기로 돌아와 비교해 보세요.</div>
+        <button class="primary wide" data-map>내 주변 병원 보기</button>
+      </div>
     <p class="note">2026년 국내 공개 가격 비교 자료를 모아 정리한 대략적인 범위입니다(서울 기준, 1회 또는 1부위). 병원·재료·난이도에 따라 달라지고 마취비·부가세가 따로일 수 있습니다. 특정 병원의 가격이 아니며, 정확한 금액은 상담으로만 알 수 있습니다.</p>
   </section>
 </main>
@@ -187,6 +199,7 @@ const CONFIG = Object.assign({
   wasmDir:   'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm',
   model:     'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
   maxSide:   1280,            // 처리 해상도 상한 (긴 변 px)
+  mapUrl:    'https://beautydoctor.co.kr/store_map.php',   // 주변 병원 찾기(지도) 주소
   analysisMs: 3600,           // '분석 중' 연출 시간(ms). 0 이면 바로 결과
   forceCpu:  false,           // true 면 WebGL 대신 CPU 변형 사용(테스트용)
 }, window.FACE_SIM_CONFIG || {});
@@ -283,22 +296,22 @@ const RULES = [
          modoodoc.com 실리프팅 가격(리뷰 39곳), placidway.com 안면거상(달러 환산)
    ============================================================ */
 const PRICES = [
-  { id:'alar',        group:'코',        name:'콧볼 축소',              unit:'수술',            lo:50,  hi:150,  typ:100 },
-  { id:'tip',         group:'코',        name:'코끝 성형',              unit:'수술',            lo:100, hi:300,  typ:200 },
-  { id:'nose_full',   group:'코',        name:'코 성형 (콧대+코끝)',     unit:'수술',            lo:250, hi:600,  typ:350 },
-  { id:'jaw_botox',   group:'턱·윤곽',    name:'사각턱 보톡스',           unit:'1회',             lo:8,   hi:35,   typ:15 },
-  { id:'jaw_surg',    group:'턱·윤곽',    name:'사각턱 수술',             unit:'수술',            lo:350, hi:650,  typ:500 },
-  { id:'cheek_surg',  group:'턱·윤곽',    name:'광대 축소',              unit:'수술',            lo:400, hi:750,  typ:550 },
-  { id:'chin_filler', group:'턱·윤곽',    name:'턱끝 필러',              unit:'1회',             lo:40,  hi:100,  typ:60 },
-  { id:'chin_surg',   group:'턱·윤곽',    name:'턱끝 성형 (보형물·절골)',  unit:'수술',            lo:200, hi:450,  typ:300 },
-  { id:'eye_corr',    group:'눈·입술',    name:'눈매교정',               unit:'쌍꺼풀과 함께 할 때 추가', lo:30, hi:150, typ:70 },
-  { id:'canthus',     group:'눈·입술',    name:'트임 (앞·뒤, 한 곳)',     unit:'수술',            lo:20,  hi:60,   typ:40 },
-  { id:'lip_filler',  group:'눈·입술',    name:'입술 필러',              unit:'1회',             lo:30,  hi:80,   typ:45 },
-  { id:'thread',      group:'리프팅·피부', name:'실리프팅',               unit:'1회',             lo:30,  hi:150,  typ:70 },
-  { id:'hifu',        group:'리프팅·피부', name:'울쎄라·써마지',           unit:'1회 (300샷 안팎)', lo:50,  hi:250,  typ:130 },
-  { id:'fold_filler', group:'리프팅·피부', name:'팔자·볼 필러',            unit:'1회',             lo:50,  hi:130,  typ:80 },
-  { id:'facelift',    group:'리프팅·피부', name:'안면거상',               unit:'수술 (미니~전체)',  lo:600, hi:2500, typ:1200, est:true },
-  { id:'skin',        group:'리프팅·피부', name:'스킨부스터·피부결 시술',    unit:'1회',             lo:15,  hi:50,   typ:30,   est:true },
+  { id:'alar', ca:20,        group:'코',        name:'콧볼 축소',              unit:'수술',            lo:50,  hi:150,  typ:100 },
+  { id:'tip', ca:20,         group:'코',        name:'코끝 성형',              unit:'수술',            lo:100, hi:300,  typ:200 },
+  { id:'nose_full', ca:20,   group:'코',        name:'코 성형 (콧대+코끝)',     unit:'수술',            lo:250, hi:600,  typ:350 },
+  { id:'jaw_botox', ca:30,   group:'턱·윤곽',    name:'사각턱 보톡스',           unit:'1회',             lo:8,   hi:35,   typ:15 },
+  { id:'jaw_surg', ca:30,    group:'턱·윤곽',    name:'사각턱 수술',             unit:'수술',            lo:350, hi:650,  typ:500 },
+  { id:'cheek_surg', ca:30,  group:'턱·윤곽',    name:'광대 축소',              unit:'수술',            lo:400, hi:750,  typ:550 },
+  { id:'chin_filler', ca:30, group:'턱·윤곽',    name:'턱끝 필러',              unit:'1회',             lo:40,  hi:100,  typ:60 },
+  { id:'chin_surg', ca:30,   group:'턱·윤곽',    name:'턱끝 성형 (보형물·절골)',  unit:'수술',            lo:200, hi:450,  typ:300 },
+  { id:'eye_corr', ca:10,    group:'눈·입술',    name:'눈매교정',               unit:'쌍꺼풀과 함께 할 때 추가', lo:30, hi:150, typ:70 },
+  { id:'canthus', ca:10,     group:'눈·입술',    name:'트임 (앞·뒤, 한 곳)',     unit:'수술',            lo:20,  hi:60,   typ:40 },
+  { id:'lip_filler', ca:50,  group:'눈·입술',    name:'입술 필러',              unit:'1회',             lo:30,  hi:80,   typ:45 },
+  { id:'thread', ca:40,      group:'리프팅·피부', name:'실리프팅',               unit:'1회',             lo:30,  hi:150,  typ:70 },
+  { id:'hifu', ca:40,        group:'리프팅·피부', name:'울쎄라·써마지',           unit:'1회 (300샷 안팎)', lo:50,  hi:250,  typ:130 },
+  { id:'fold_filler', ca:50, group:'리프팅·피부', name:'팔자·볼 필러',            unit:'1회',             lo:50,  hi:130,  typ:80 },
+  { id:'facelift', ca:40,    group:'리프팅·피부', name:'안면거상',               unit:'수술 (미니~전체)',  lo:600, hi:2500, typ:1200, est:true },
+  { id:'skin', ca:50,        group:'리프팅·피부', name:'스킨부스터·피부결 시술',    unit:'1회',             lo:15,  hi:50,   typ:30,   est:true },
 ];
 // 시술 카드 제목 → 가격표 항목
 const PRICE_OF = { '콧볼 축소':'alar', '코끝 성형':'tip', '코끝·코 길이 상담':'tip', '코 축소 상담':'nose_full',
@@ -320,6 +333,14 @@ function allEstButton(btn,hits,few){
   btn.textContent=`바꾼 곳 전체, 관련 시술 ${ids.length}가지 평균가 한번에 보기`;
 }
 const est={ sel:new Set(), mine:{} };
+// 주변 병원 찾기(지도)로 이동. 결과 화면이 사라지지 않도록 새 창으로 연다.
+// 지도 페이지가 아직 시술 필터를 받지 않아서 ca_id·from 은 나중을 위한 값(지금은 무시됨)
+function openMap(pid){
+  const x=pid?priceById(pid):null, u=new URL(CONFIG.mapUrl);
+  u.searchParams.set('from','facesim'); if(x) u.searchParams.set('ca_id',x.ca);
+  window.dispatchEvent(new CustomEvent('facesim:map',{detail:{treatment:x?x.id:null}}));
+  const w=window.open(u.toString(),'_blank'); if(!w) location.href=u.toString();
+}
 function setMode(m){
   for(const b of document.getElementById('modes').children) b.classList.toggle('on',b.dataset.m===m);
   for(const [k,id] of [['compare','modeCompare'],['edit','modeEdit'],['estimate','modeEstimate']]) document.getElementById(id).classList.toggle('hidden',k!==m);
@@ -747,7 +768,7 @@ function showCompare(){
     return `<div class="part chg"><div class="prow"><span class="dot">${p.pct<0?'↓':'↑'}</span><span class="nm">${p.name}</span><span class="say">${p.pct<0?w.less:w.more}</span></div>
       <div class="p100"><div class="trk"><i data-w="${Math.min(100,a).toFixed(1)}"></i></div><div class="lab"><span>${a.toFixed(0)}%만 바꿨어요</span><span>100%</span></div></div>
       <div class="more">${hits.length
-        ? `<button class="mini" data-toggle>관련 시술·평균가 확인하기</button><div class="pdetail hidden">${detail}${ids?`<button class="linkbtn" data-pids="${ids}">내가 받은 견적과 비교해 보기</button>`:''}</div>`
+        ? `<button class="mini" data-toggle>관련 시술·평균가 확인하기</button><div class="pdetail hidden">${detail}${ids?`<button class="linkbtn" data-pids="${ids}">내가 받은 견적과 비교해 보기</button> · <button class="linkbtn" data-map="${ids.split(',')[0]}">이 시술 하는 주변 병원 보기</button>`:''}</div>`
         : `<div class="tcard"><span>변화가 아주 작아요. 시술까지 갈 정도는 아니에요.</span></div>`}</div></div>`; }).join('');
   requestAnimationFrame(()=>requestAnimationFrame(()=>{ for(const i of $('parts').querySelectorAll('.trk i')) i.style.width=i.dataset.w+'%'; }));
   allEstButton($('callEst'),r.hits,chg.length<=2);
@@ -807,6 +828,7 @@ function init(){
   $('modes').addEventListener('click',e=>{ const m=e.target.dataset.m; if(!m) return; setMode(m); if(m==='estimate') renderEstimate(); });
   $('parts').addEventListener('click',e=>{ const b=e.target.closest('[data-toggle]'); if(!b) return;
     const d=b.nextElementSibling, open=d.classList.toggle('hidden'); b.textContent=open?'관련 시술·평균가 확인하기':'접기'; });
+  document.addEventListener('click',e=>{ const b=e.target.closest('[data-map]'); if(b) openMap(b.dataset.map||[...est.sel][0]||''); });
   document.addEventListener('click',e=>{ const b=e.target.closest('[data-pids]'); if(b&&b.dataset.pids) openEstimate(b.dataset.pids.split(',')); });
   $('elist').addEventListener('change',e=>{ if(e.target.type!=='checkbox') return; const el=e.target.closest('.eitem'), id=el.dataset.id;
     e.target.checked?est.sel.add(id):est.sel.delete(id); el.classList.toggle('on',e.target.checked); renderTotal(); });
