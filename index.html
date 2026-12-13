@@ -59,16 +59,45 @@
   .hero .big { font-size:19px; font-weight:700; line-height:1.45; }
   .hero .big em { font-style:normal; color:var(--accent); }
   .hero .small { font-size:13px; color:var(--sub); margin-top:8px; line-height:1.55; }
-  .part { display:flex; align-items:center; gap:10px; padding:11px 2px; border-bottom:1px solid var(--line); font-size:14px; }
+  .part { padding:13px 2px; border-bottom:1px solid var(--line); font-size:14px; }
   .part:last-child { border-bottom:0; }
+  .part .prow { display:flex; align-items:center; gap:10px; }
   .part .dot { flex:0 0 22px; height:22px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; }
   .part.keep .dot { background:#eef3ea; color:#5d7a4a; }
   .part.chg .dot { background:#f6ece1; color:var(--accent); }
   .part .nm { flex:1; font-weight:600; }
   .part .say { font-size:13px; color:var(--sub); text-align:right; }
   .part.chg .say { color:var(--accent); font-weight:600; }
+  .p100 { margin:10px 0 0 32px; }
+  .p100 .trk { height:6px; background:var(--line); border-radius:3px; overflow:hidden; }
+  .p100 .trk i { display:block; height:100%; background:var(--accent); border-radius:3px; width:0; transition:width .9s ease; }
+  .p100 .lab { display:flex; justify-content:space-between; font-size:11px; color:var(--sub); margin-top:3px; }
+  .part .more { margin-left:32px; }
+  .part .tcard { background:var(--bg); border-radius:12px; padding:12px; margin-top:8px; }
+  .part .tcard b { display:block; font-size:15px; } .part .tcard span { display:block; font-size:13px; color:var(--sub); line-height:1.5; margin-top:3px; }
+  .part .tcard .avg { color:var(--ink); font-size:17px; font-weight:700; margin-top:8px; } .part .tcard .rng { color:var(--accent); font-weight:600; }
+  .linkbtn { background:none; color:var(--sub); text-decoration:underline; font-size:13px; font-weight:500; padding:10px 0 0; }
   .fade { animation:fade .5s ease both; }
   @keyframes fade { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+  button.mini { display:block; width:100%; margin-top:10px; padding:10px; font-size:14px; background:#f6ece1; color:#8a6238; border-radius:10px; }
+  .wide { display:block; width:100%; margin-top:12px; }
+  .total { background:var(--ink); color:#fff; border-radius:16px; padding:16px; margin:12px 0 4px; position:sticky; top:8px; z-index:5; }
+  .total .t1 { font-size:13px; opacity:.75; } .total .t2 { font-size:22px; font-weight:700; margin-top:4px; } .total .t3 { font-size:13px; opacity:.85; margin-top:4px; }
+  .egroup { font-size:13px; color:var(--sub); font-weight:600; margin:18px 0 6px; }
+  .eitem { background:#fff; border:1px solid var(--line); border-radius:14px; margin-bottom:8px; overflow:hidden; }
+  .eitem.on { border-color:var(--accent); }
+  .ehead { display:flex; align-items:center; gap:10px; padding:13px 14px; cursor:pointer; }
+  .ehead input { width:20px; height:20px; accent-color:var(--accent); flex:0 0 auto; }
+  .ehead .en { flex:1; font-size:15px; font-weight:600; } .ehead .en small { display:block; font-weight:400; font-size:12px; color:var(--sub); margin-top:2px; }
+  .ehead .er { font-size:14px; color:var(--accent); font-weight:600; white-space:nowrap; }
+  .ebody { display:none; padding:0 14px 14px; } .eitem.on .ebody { display:block; }
+  .rbar { position:relative; height:8px; border-radius:4px; background:linear-gradient(to right,#eadfd2,#b0845a); margin:20px 6px 6px; }
+  .rbar .typ { position:absolute; top:-5px; width:2px; height:18px; background:var(--ink); }
+  .rbar .me { position:absolute; top:-7px; width:22px; height:22px; margin-left:-11px; border-radius:50%; background:#fff; border:3px solid var(--ink); display:none; }
+  .rlab { display:flex; justify-content:space-between; font-size:12px; color:var(--sub); margin:0 2px; }
+  .myq { display:flex; align-items:center; gap:8px; margin-top:12px; font-size:13px; color:var(--sub); }
+  .myq input { flex:1; min-width:0; font:inherit; font-size:15px; padding:9px 10px; border:1px solid var(--line); border-radius:10px; text-align:right; }
+  .feel { font-size:13px; margin-top:8px; line-height:1.5; color:var(--ink); min-height:0; }
   .hidden { display:none !important; }
 </style>
 </head>
@@ -78,8 +107,9 @@
   <p class="lead">사진은 이 기기 안에서만 처리되고 어디에도 전송·저장되지 않아요.</p>
 
   <div class="tabs" id="modes">
-    <button data-m="compare" class="on">보정 사진으로 알아보기</button>
+    <button data-m="compare" class="on">보정 사진 분석</button>
     <button data-m="edit">직접 바꿔보기</button>
+    <button data-m="estimate">견적 확인기</button>
   </div>
 
   <section id="modeCompare">
@@ -103,10 +133,7 @@
         <h2>부위별로 보면</h2>
         <div class="card" id="parts" style="padding:4px 14px"></div>
       </div>
-      <div class="result" id="cardsWrap" style="display:block">
-        <h2 id="cardsTitle">바꾸고 싶어 하신 곳, 시술로는 이렇게 상담해요</h2>
-        <div id="ccards"></div>
-      </div>
+      <button class="primary wide hidden" id="callEst"></button>
       <p class="note">두 사진의 얼굴 비율 차이를 계산한 참고 정보이며 실제 시술 결과나 진단, 시술 권유가 아닙니다. 가능한 시술과 결과는 전문의 상담으로만 확인할 수 있습니다.</p>
     </div>
   </section>
@@ -137,9 +164,17 @@
     <div class="result" id="result">
       <h2>이런 변화를 원하는 분들이 보통 상담받는 시술</h2>
       <div id="cards"></div>
+      <button class="primary wide" id="allEst"></button>
       <p class="note">이 화면은 사진을 변형한 참고 이미지이며 실제 시술 결과가 아닙니다. 진단이나 시술 권유가 아니고, 가능한 시술과 결과는 전문의 상담으로만 확인할 수 있습니다.</p>
     </div>
   </div>
+  </section>
+
+  <section id="modeEstimate" class="hidden">
+    <p class="lead" style="margin-top:12px">시술별로 보통 얼마 정도인지 보여드려요. 상담에서 받은 금액을 넣으면 보통 범위의 어디쯤인지도 알 수 있어요.</p>
+    <div class="total" id="etotal"></div>
+    <div id="elist"></div>
+    <p class="note">2026년 국내 공개 가격 비교 자료를 모아 정리한 대략적인 범위입니다(서울 기준, 1회 또는 1부위). 병원·재료·난이도에 따라 달라지고 마취비·부가세가 따로일 수 있습니다. 특정 병원의 가격이 아니며, 정확한 금액은 상담으로만 알 수 있습니다.</p>
   </section>
 </main>
 
@@ -239,6 +274,96 @@ const RULES = [
   { slider:'lift',  when:v=>v>=60,         title:'안면거상 상담', desc:'처짐이 큰 경우 수술적 리프팅 상담이 필요할 수 있습니다.' },
   { slider:'midlift', when:v=>v>=20, title:'볼·팔자 리프팅 / 필러', desc:'중안면 처짐과 팔자 주름은 리프팅과 볼륨 시술이 함께 상담됩니다.' },
 ];
+
+/* ============================================================
+   2-1. 시술별 가격 범위 (단위: 만원)
+   !! 2026-12 공개 가격 비교 자료 기반 초안. 앱 데이터가 쌓이면 이 표만 교체 !!
+   lo~hi: 흔히 보이는 범위, typ: 보통(대표값). est:true 는 근거가 약한 추정치
+   출처: isclinic.co.kr 2026 비용 가이드(코·윤곽·눈·보톡스·필러·리프팅), glasswallet.com 성형 비용 가이드,
+         modoodoc.com 실리프팅 가격(리뷰 39곳), placidway.com 안면거상(달러 환산)
+   ============================================================ */
+const PRICES = [
+  { id:'alar',        group:'코',        name:'콧볼 축소',              unit:'수술',            lo:50,  hi:150,  typ:100 },
+  { id:'tip',         group:'코',        name:'코끝 성형',              unit:'수술',            lo:100, hi:300,  typ:200 },
+  { id:'nose_full',   group:'코',        name:'코 성형 (콧대+코끝)',     unit:'수술',            lo:250, hi:600,  typ:350 },
+  { id:'jaw_botox',   group:'턱·윤곽',    name:'사각턱 보톡스',           unit:'1회',             lo:8,   hi:35,   typ:15 },
+  { id:'jaw_surg',    group:'턱·윤곽',    name:'사각턱 수술',             unit:'수술',            lo:350, hi:650,  typ:500 },
+  { id:'cheek_surg',  group:'턱·윤곽',    name:'광대 축소',              unit:'수술',            lo:400, hi:750,  typ:550 },
+  { id:'chin_filler', group:'턱·윤곽',    name:'턱끝 필러',              unit:'1회',             lo:40,  hi:100,  typ:60 },
+  { id:'chin_surg',   group:'턱·윤곽',    name:'턱끝 성형 (보형물·절골)',  unit:'수술',            lo:200, hi:450,  typ:300 },
+  { id:'eye_corr',    group:'눈·입술',    name:'눈매교정',               unit:'쌍꺼풀과 함께 할 때 추가', lo:30, hi:150, typ:70 },
+  { id:'canthus',     group:'눈·입술',    name:'트임 (앞·뒤, 한 곳)',     unit:'수술',            lo:20,  hi:60,   typ:40 },
+  { id:'lip_filler',  group:'눈·입술',    name:'입술 필러',              unit:'1회',             lo:30,  hi:80,   typ:45 },
+  { id:'thread',      group:'리프팅·피부', name:'실리프팅',               unit:'1회',             lo:30,  hi:150,  typ:70 },
+  { id:'hifu',        group:'리프팅·피부', name:'울쎄라·써마지',           unit:'1회 (300샷 안팎)', lo:50,  hi:250,  typ:130 },
+  { id:'fold_filler', group:'리프팅·피부', name:'팔자·볼 필러',            unit:'1회',             lo:50,  hi:130,  typ:80 },
+  { id:'facelift',    group:'리프팅·피부', name:'안면거상',               unit:'수술 (미니~전체)',  lo:600, hi:2500, typ:1200, est:true },
+  { id:'skin',        group:'리프팅·피부', name:'스킨부스터·피부결 시술',    unit:'1회',             lo:15,  hi:50,   typ:30,   est:true },
+];
+// 시술 카드 제목 → 가격표 항목
+const PRICE_OF = { '콧볼 축소':'alar', '코끝 성형':'tip', '코끝·코 길이 상담':'tip', '코 축소 상담':'nose_full',
+  '사각턱 보톡스':'jaw_botox', '윤곽(사각턱) 상담':'jaw_surg', '광대 축소 상담':'cheek_surg',
+  '턱끝 필러':'chin_filler', '턱끝 보형물·전진술 상담':'chin_surg', '턱끝 축소 상담':'chin_surg',
+  '눈매 교정·트임 상담':'eye_corr', '입술 필러':'lip_filler',
+  '리프팅 시술 (실·초음파·고주파)':'thread', '안면거상 상담':'facelift', '볼·팔자 리프팅 / 필러':'fold_filler', '피부결·잡티 시술 상담':'skin' };
+const priceById=id=>PRICES.find(x=>x.id===id);
+const won=n=>n>=10000?(n/10000).toFixed(n%10000?1:0).replace(/\.0$/,'')+'억':n.toLocaleString('ko-KR')+'만';
+const rangeText=x=>`${won(x.lo)}~${won(x.hi)}원`;
+// 시술 카드 한 장 (가격 범위 + 견적 버튼)
+function cardHtml(h){
+  const x=priceById(PRICE_OF[h.title]);
+  return `<div class="card"><b>${h.title}</b><span>${h.desc}</span>${x?`<span class="price">보통 ${rangeText(x)}</span><button class="mini" data-pids="${x.id}">이 시술, 보통 얼마일까?</button>`:''}</div>`;
+}
+function allEstButton(btn,hits,few){
+  const ids=[...new Set(hits.map(h=>PRICE_OF[h.title]).filter(Boolean))];
+  btn.classList.toggle('hidden',ids.length<2); btn.dataset.pids=ids.join(',');
+  btn.textContent=`바꾼 곳 전체, 관련 시술 ${ids.length}가지 평균가 한번에 보기`;
+}
+const est={ sel:new Set(), mine:{} };
+function setMode(m){
+  for(const b of document.getElementById('modes').children) b.classList.toggle('on',b.dataset.m===m);
+  for(const [k,id] of [['compare','modeCompare'],['edit','modeEdit'],['estimate','modeEstimate']]) document.getElementById(id).classList.toggle('hidden',k!==m);
+}
+function openEstimate(ids){
+  est.sel=new Set(ids); setMode('estimate'); renderEstimate(); window.scrollTo({top:0,behavior:'smooth'});
+}
+function feelText(x,v){
+  if(!v) return '';
+  const t=(v-x.lo)/(x.hi-x.lo);
+  if(t<0)    return '보통보다 가벼운 금액이에요.';
+  if(t<0.34) return '보통 범위 안에서 가벼운 쪽이에요.';
+  if(t<0.67) return '많은 분들이 이 정도에서 결정해요. 안심하셔도 돼요.';
+  if(t<=1)   return '보통 범위의 위쪽이에요. 꼼꼼한 곳일수록 이 정도가 흔해요.';
+  return '보통보다 높은 편이에요. 그만큼 특별한 이유가 있는 곳일 수 있어요.';
+}
+function renderTotal(){
+  const xs=PRICES.filter(x=>est.sel.has(x.id)), el=document.getElementById('etotal');
+  if(!xs.length){ el.innerHTML='<div class="t1">궁금한 시술을 골라 보세요</div><div class="t2">0원</div>'; return; }
+  const lo=xs.reduce((a,x)=>a+x.lo,0), hi=xs.reduce((a,x)=>a+x.hi,0), typ=xs.reduce((a,x)=>a+x.typ,0);
+  const mineN=xs.filter(x=>est.mine[x.id]>0), mine=mineN.reduce((a,x)=>a+est.mine[x.id],0);
+  el.innerHTML=`<div class="t1">선택한 ${xs.length}가지 · 보통 합계</div><div class="t2">약 ${won(typ)}원</div><div class="t3">범위 ${won(lo)}~${won(hi)}원${mineN.length?` · 내가 받은 견적 합계 ${won(mine)}원`:''}</div>`;
+}
+function renderEstimate(){
+  const groups=[...new Set(PRICES.map(x=>x.group))];
+  document.getElementById('elist').innerHTML=groups.map(g=>`<div class="egroup">${g}</div>`+PRICES.filter(x=>x.group===g).map(x=>{
+    const on=est.sel.has(x.id), v=est.mine[x.id]||'';
+    return `<div class="eitem${on?' on':''}" data-id="${x.id}">
+      <label class="ehead"><input type="checkbox" ${on?'checked':''}><span class="en">${x.name}<small>${x.unit}${x.est?' · 자료가 적어 대략적인 추정':''}</small></span><span class="er">${rangeText(x)}</span></label>
+      <div class="ebody">
+        <div class="rbar"><i class="typ" style="left:${(x.typ-x.lo)/(x.hi-x.lo)*100}%"></i><i class="me"></i></div>
+        <div class="rlab"><span>${won(x.lo)}원</span><span>보통 ${won(x.typ)}원 안팎</span><span>${won(x.hi)}원</span></div>
+        <div class="myq"><span>상담에서 받은 금액</span><input type="number" inputmode="numeric" placeholder="예: ${x.typ}" value="${v}"><span>만원</span></div>
+        <div class="feel"></div>
+      </div></div>`; }).join('')).join('');
+  for(const el of document.querySelectorAll('.eitem')) paintMine(el);
+  renderTotal();
+}
+function paintMine(el){
+  const x=priceById(el.dataset.id), v=est.mine[x.id]||0, me=el.querySelector('.me');
+  me.style.display=v?'block':'none';
+  if(v) me.style.left=Math.max(0,Math.min(100,(v-x.lo)/(x.hi-x.lo)*100))+'%';
+  el.querySelector('.feel').textContent=feelText(x,v);
+}
 
 /* ============================================================
    3. 벡터 도우미
@@ -424,7 +549,7 @@ function render(original=false){ if(!state.warper) return; try{ state.warper.dra
 function updateResult(){
   const hits=RULES.filter(r=>r.when(state.values[r.slider]));
   $('result').style.display=hits.length?'block':'none';
-  $('cards').innerHTML=hits.map(r=>`<div class="card"><b>${r.title}</b><span>${r.desc}</span>${r.price?`<span class="price">${r.price}</span>`:''}</div>`).join('');
+  $('cards').innerHTML=hits.map(cardHtml).join(''); allEstButton($('allEst'),hits,false);
   // 다른 화면(견적 확인기, 병원 목록)과 연결할 때 쓰는 이벤트
   window.dispatchEvent(new CustomEvent('facesim:change',{detail:{values:{...state.values}, treatments:hits.map(r=>r.title)}}));
 }
@@ -614,16 +739,21 @@ function showCompare(){
   $('hero').innerHTML=`<div class="big">${big}</div><div class="small">${small}</div>`;
   $('parts').innerHTML=[...chg,...keep].map(p=>{
     const w=PART_WORDS[p.id];
-    return p.changed
-      ? `<div class="part chg"><span class="dot">${p.pct<0?'↓':'↑'}</span><span class="nm">${p.name}</span><span class="say">${p.pct<0?w.less:w.more} (${p.pct>0?'+':'−'}${Math.abs(p.pct).toFixed(0)}%)</span></div>`
-      : `<div class="part keep"><span class="dot">✓</span><span class="nm">${p.name}</span><span class="say">${w.keep}</span></div>`; }).join('');
-  $('cardsWrap').classList.toggle('hidden',!chg.length);
-  $('cardsTitle').textContent=chg.length<=2?'여기만 바꾼다면, 시술로는 이렇게 상담해요':'바꾸고 싶어 하신 곳, 시술로는 이렇게 상담해요';
-  $('ccards').innerHTML=r.hits.length? r.hits.map(h=>`<div class="card"><b>${h.title}</b><span>${h.desc}</span>${h.price?`<span class="price">${h.price}</span>`:''}</div>`).join('')
-    : '<div class="card"><span>변화가 작아서 시술까지 갈 정도는 아니에요. 지금도 충분해요.</span></div>';
+    if(!p.changed) return `<div class="part keep"><div class="prow"><span class="dot">✓</span><span class="nm">${p.name}</span><span class="say">${w.keep}</span></div></div>`;
+    const a=Math.abs(p.pct), hits=r.hits.filter(h=>h.m===p.id);
+    const detail=hits.map(h=>{ const x=priceById(PRICE_OF[h.title]);
+      return `<div class="tcard"><b>${h.title}</b><span>${h.desc}</span>${x?`<span class="avg">평균 약 ${won(x.typ)}원</span><span class="rng">보통 ${rangeText(x)} · ${x.unit}</span>`:''}</div>`; }).join('');
+    const ids=hits.map(h=>PRICE_OF[h.title]).filter(Boolean).join(',');
+    return `<div class="part chg"><div class="prow"><span class="dot">${p.pct<0?'↓':'↑'}</span><span class="nm">${p.name}</span><span class="say">${p.pct<0?w.less:w.more}</span></div>
+      <div class="p100"><div class="trk"><i data-w="${Math.min(100,a).toFixed(1)}"></i></div><div class="lab"><span>${a.toFixed(0)}%만 바꿨어요</span><span>100%</span></div></div>
+      <div class="more">${hits.length
+        ? `<button class="mini" data-toggle>관련 시술·평균가 확인하기</button><div class="pdetail hidden">${detail}${ids?`<button class="linkbtn" data-pids="${ids}">내가 받은 견적과 비교해 보기</button>`:''}</div>`
+        : `<div class="tcard"><span>변화가 아주 작아요. 시술까지 갈 정도는 아니에요.</span></div>`}</div></div>`; }).join('');
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{ for(const i of $('parts').querySelectorAll('.trk i')) i.style.width=i.dataset.w+'%'; }));
+  allEstButton($('callEst'),r.hits,chg.length<=2);
   $('cwarn').classList.toggle('hidden',!r.warns.length); $('cwarn').innerHTML=r.warns.join('<br>');
   $('cresult').classList.remove('hidden');
-  for(const el of [$('hero'),$('parts'),$('ccards')]){ el.classList.remove('fade'); void el.offsetWidth; el.classList.add('fade'); }
+  for(const el of [$('hero'),$('parts')]){ el.classList.remove('fade'); void el.offsetWidth; el.classList.add('fade'); }
   window.dispatchEvent(new CustomEvent('facesim:compare',{detail:{pct:r.pct, changed:chg.map(p=>p.id), kept:keep.map(p=>p.id), treatments:r.hits.map(h=>h.title), sameShot:r.same}}));
   return r;
 }
@@ -674,15 +804,20 @@ function init(){
   $('file2').addEventListener('change',e=>{ loadFile(e.target.files[0]); e.target.value=''; });
   $('fileA').addEventListener('change',e=>{ loadCompare('A',e.target.files[0]); e.target.value=''; });
   $('fileB').addEventListener('change',e=>{ loadCompare('B',e.target.files[0]); e.target.value=''; });
-  $('modes').addEventListener('click',e=>{ const m=e.target.dataset.m; if(!m) return;
-    for(const b of $('modes').children) b.classList.toggle('on',b.dataset.m===m);
-    $('modeCompare').classList.toggle('hidden',m!=='compare'); $('modeEdit').classList.toggle('hidden',m!=='edit'); });
+  $('modes').addEventListener('click',e=>{ const m=e.target.dataset.m; if(!m) return; setMode(m); if(m==='estimate') renderEstimate(); });
+  $('parts').addEventListener('click',e=>{ const b=e.target.closest('[data-toggle]'); if(!b) return;
+    const d=b.nextElementSibling, open=d.classList.toggle('hidden'); b.textContent=open?'관련 시술·평균가 확인하기':'접기'; });
+  document.addEventListener('click',e=>{ const b=e.target.closest('[data-pids]'); if(b&&b.dataset.pids) openEstimate(b.dataset.pids.split(',')); });
+  $('elist').addEventListener('change',e=>{ if(e.target.type!=='checkbox') return; const el=e.target.closest('.eitem'), id=el.dataset.id;
+    e.target.checked?est.sel.add(id):est.sel.delete(id); el.classList.toggle('on',e.target.checked); renderTotal(); });
+  $('elist').addEventListener('input',e=>{ if(e.target.type!=='number') return; const el=e.target.closest('.eitem');
+    est.mine[el.dataset.id]=Math.max(0,+e.target.value||0); paintMine(el); renderTotal(); });
   $('reset').addEventListener('click',resetAll);
   $('save').addEventListener('click',savePair);
   const hold=$('hold'), on=e=>{ e.preventDefault(); render(true); $('badge').style.display='block'; }, off=()=>{ render(); $('badge').style.display='none'; };
   hold.addEventListener('pointerdown',on); for(const ev of ['pointerup','pointerleave','pointercancel']) hold.addEventListener(ev,off);
   // 테스트·외부 연동용
-  window.faceSim={ state, loadFile, render, resetAll, SLIDERS, RULES, cmp, runCompare, METRICS, COMPARE_RULES,
+  window.faceSim={ state, loadFile, render, resetAll, SLIDERS, RULES, cmp, runCompare, METRICS, COMPARE_RULES, PRICES, est, openEstimate,
     set:(id,v)=>{ state.values[id]=v; $('s_'+id).value=v; $('v_'+id).textContent=v; render(); updateResult(); } };
 }
 init();
