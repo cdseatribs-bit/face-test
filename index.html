@@ -48,6 +48,27 @@
   .delta .bar i { position:absolute; top:0; bottom:0; background:var(--accent); border-radius:3px; }
   .delta .bar:after { content:''; position:absolute; left:50%; top:-3px; bottom:-3px; width:1px; background:#bbb; }
   .warn { background:#fff6e5; border:1px solid #f0dcb4; border-radius:12px; padding:10px 12px; font-size:13px; line-height:1.5; margin:12px 0; }
+  .tile.scan::after { content:''; position:absolute; left:0; right:0; height:38%; top:-38%; background:linear-gradient(to bottom, rgba(176,132,90,0), rgba(176,132,90,.45), rgba(255,255,255,.55), rgba(176,132,90,0)); animation:scan 1.5s linear infinite; }
+  @keyframes scan { to { top:100%; } }
+  .analyzing { margin:18px 0; text-align:center; }
+  .analyzing .txt { font-size:15px; font-weight:600; min-height:22px; }
+  .analyzing .sub { font-size:12px; color:var(--sub); margin-top:4px; }
+  .analyzing .pbar { height:4px; background:var(--line); border-radius:2px; margin:12px 24px 0; overflow:hidden; }
+  .analyzing .pbar i { display:block; height:100%; width:0; background:var(--accent); transition:width .8s ease; }
+  .hero { background:#fff; border:1px solid var(--line); border-radius:16px; padding:18px 16px; margin-top:16px; text-align:center; }
+  .hero .big { font-size:19px; font-weight:700; line-height:1.45; }
+  .hero .big em { font-style:normal; color:var(--accent); }
+  .hero .small { font-size:13px; color:var(--sub); margin-top:8px; line-height:1.55; }
+  .part { display:flex; align-items:center; gap:10px; padding:11px 2px; border-bottom:1px solid var(--line); font-size:14px; }
+  .part:last-child { border-bottom:0; }
+  .part .dot { flex:0 0 22px; height:22px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; }
+  .part.keep .dot { background:#eef3ea; color:#5d7a4a; }
+  .part.chg .dot { background:#f6ece1; color:var(--accent); }
+  .part .nm { flex:1; font-weight:600; }
+  .part .say { font-size:13px; color:var(--sub); text-align:right; }
+  .part.chg .say { color:var(--accent); font-weight:600; }
+  .fade { animation:fade .5s ease both; }
+  @keyframes fade { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
   .hidden { display:none !important; }
 </style>
 </head>
@@ -71,16 +92,22 @@
     </div>
     <div class="status" id="cstatus"></div>
     <div id="cwarn" class="warn hidden"></div>
+    <div id="analyzing" class="analyzing hidden">
+      <div class="txt" id="antxt"></div>
+      <div class="sub">사진은 기기 밖으로 나가지 않아요</div>
+      <div class="pbar"><i id="anbar"></i></div>
+    </div>
     <div id="cresult" class="hidden">
+      <div class="hero fade" id="hero"></div>
       <div class="result" style="display:block">
-        <h2>달라진 곳</h2>
-        <div id="deltas"></div>
+        <h2>부위별로 보면</h2>
+        <div class="card" id="parts" style="padding:4px 14px"></div>
       </div>
-      <div class="result" style="display:block">
-        <h2>이런 변화를 원하는 분들이 보통 상담받는 시술</h2>
+      <div class="result" id="cardsWrap" style="display:block">
+        <h2 id="cardsTitle">바꾸고 싶어 하신 곳, 시술로는 이렇게 상담해요</h2>
         <div id="ccards"></div>
-        <p class="note">두 사진의 얼굴 비율 차이를 계산한 참고 정보이며 실제 시술 결과나 진단이 아닙니다. 가능한 시술과 결과는 전문의 상담으로만 확인할 수 있습니다.</p>
       </div>
+      <p class="note">두 사진의 얼굴 비율 차이를 계산한 참고 정보이며 실제 시술 결과나 진단, 시술 권유가 아닙니다. 가능한 시술과 결과는 전문의 상담으로만 확인할 수 있습니다.</p>
     </div>
   </section>
 
@@ -125,6 +152,8 @@ const CONFIG = Object.assign({
   wasmDir:   'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm',
   model:     'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
   maxSide:   1280,            // 처리 해상도 상한 (긴 변 px)
+  analysisMs: 3600,           // '분석 중' 연출 시간(ms). 0 이면 바로 결과
+  forceCpu:  false,           // true 면 WebGL 대신 CPU 변형 사용(테스트용)
 }, window.FACE_SIM_CONFIG || {});
 
 /* ============================================================
@@ -226,7 +255,11 @@ const scale=(c,s,r)=>({t:1,c,r,d:[s,0]});
    ============================================================ */
 const MAXC = 48;
 const VS = `attribute vec2 a; varying vec2 uv; void main(){ uv=a*0.5+0.5; gl_Position=vec4(a,0.,1.); }`;
-const FS = `precision highp float;
+const FS = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
 varying vec2 uv; uniform sampler2D tex; uniform vec2 size; uniform int n;
 uniform vec4 cr[${MAXC}];   // cx, cy, r, type
 uniform vec2 dv[${MAXC}];   // move: dx,dy  /  scale: s,0
@@ -234,10 +267,9 @@ void main(){
   vec2 p = vec2(uv.x, 1.0-uv.y)*size;
   vec2 off = vec2(0.0);
   for(int i=0;i<${MAXC};i++){
-    if(i>=n) break;
     vec2 q = p - cr[i].xy;
     float t = length(q)/cr[i].z;
-    if(t<1.0){
+    if(i<n && t<1.0){
       float w = 1.0 - t*t; w = w*w;
       if(cr[i].w<0.5) off -= dv[i]*w;          // move
       else            off -= q*dv[i].x*w;      // scale
@@ -280,6 +312,68 @@ class Warper {
     gl.uniform1i(this.u.n,n); gl.uniform4fv(this.u.cr,cr); gl.uniform2fv(this.u.dv,dv);
     gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
   }
+}
+
+/* WebGL 이 안 되거나 꺼진 기기용: 같은 변형을 CPU 로 계산 (해상도를 낮춰 속도 확보) */
+class CpuWarper {
+  constructor(canvas){ this.canvas=canvas; this.ctx=canvas.getContext('2d'); this.kind='cpu'; }
+  setImage(src){
+    const k=this.k=Math.min(1, 760/Math.max(src.width,src.height));
+    const w=this.w=Math.round(src.width*k), h=this.h=Math.round(src.height*k);
+    this.canvas.width=w; this.canvas.height=h; this.ctx.drawImage(src,0,0,w,h);
+    this.base=this.ctx.getImageData(0,0,w,h); this.out=this.ctx.createImageData(w,h);
+    this.ox=new Float32Array(w*h); this.oy=new Float32Array(w*h);
+  }
+  draw(controls){
+    const {w,h,k,ox,oy}=this, S=this.base.data, D=this.out.data; D.set(S);
+    if(controls.length){
+      let x0=w,y0=h,x1=0,y1=0;
+      for(const c of controls){
+        const cx=c.c[0]*k, cy=c.c[1]*k, r=Math.max(c.r*k,1), dx=c.d[0]*(c.t?1:k), dy=c.d[1]*k;
+        const ax=Math.max(0,Math.floor(cx-r)), bx=Math.min(w-1,Math.ceil(cx+r)), ay=Math.max(0,Math.floor(cy-r)), by=Math.min(h-1,Math.ceil(cy+r));
+        x0=Math.min(x0,ax); x1=Math.max(x1,bx); y0=Math.min(y0,ay); y1=Math.max(y1,by);
+        for(let y=ay;y<=by;y++) for(let x=ax;x<=bx;x++){
+          const qx=x-cx, qy=y-cy, t2=(qx*qx+qy*qy)/(r*r); if(t2>=1) continue;
+          const wt=(1-t2)*(1-t2), i=y*w+x;
+          if(c.t){ ox[i]-=qx*dx*wt; oy[i]-=qy*dx*wt; } else { ox[i]-=dx*wt; oy[i]-=dy*wt; }
+        }
+      }
+      for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++){
+        const i=y*w+x; if(!ox[i]&&!oy[i]) continue;
+        let sx=Math.min(w-1.001,Math.max(0,x+ox[i])), sy=Math.min(h-1.001,Math.max(0,y+oy[i])); ox[i]=0; oy[i]=0;
+        const fx=sx|0, fy=sy|0, u=sx-fx, v=sy-fy, a=(fy*w+fx)*4, b=a+4, c2=a+w*4, d=c2+4, o=i*4;
+        for(let ch=0;ch<3;ch++) D[o+ch]=(S[a+ch]*(1-u)+S[b+ch]*u)*(1-v)+(S[c2+ch]*(1-u)+S[d+ch]*u)*v;
+      }
+    }
+    this.ctx.putImageData(this.out,0,0);
+  }
+  dispose(){}
+}
+Warper.prototype.kind='webgl';
+Warper.prototype.dispose=function(){ try{ this.gl.getExtension('WEBGL_lose_context')?.loseContext(); }catch(e){} };
+// WebGL 이 실제로 그려지는지 확인: 몇 점을 읽어 원본과 비교
+Warper.prototype.selfTest=function(src){
+  const gl=this.gl, W=src.width, H=src.height, c=src.getContext('2d'), px=new Uint8Array(4); let bad=0, n=0;
+  this.draw([]);
+  for(const [fx,fy] of [[.5,.5],[.3,.35],[.7,.35],[.4,.65],[.6,.65],[.5,.2]]){
+    const x=Math.floor(W*fx), y=Math.floor(H*fy), s=c.getImageData(x,y,1,1).data;
+    gl.readPixels(x,H-1-y,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px); n++;
+    if(Math.abs(px[0]-s[0])+Math.abs(px[1]-s[1])+Math.abs(px[2]-s[2])>60) bad++;
+  }
+  return !gl.isContextLost() && gl.getError()===0 && bad<=n/2;
+};
+// 사진을 올릴 때마다 새 캔버스에 렌더러를 만든다 (얼굴 인식이 끝난 뒤라 그래픽 자원 충돌이 없다)
+function makeRenderer(src){
+  const fresh=()=>{ const old=document.getElementById('view'), cv=old.cloneNode(false); old.replaceWith(cv); return cv; };
+  const useCpu=()=>{ const w=new CpuWarper(fresh()); w.setImage(src); return w; };
+  if(state.warper) state.warper.dispose();
+  if(CONFIG.forceCpu) return useCpu();
+  try{
+    const cv=fresh(), w=new Warper(cv); w.setImage(src);
+    if(!w.selfTest(src)) throw new Error('webgl self-test failed');
+    cv.addEventListener('webglcontextlost',e=>{ e.preventDefault(); state.warper=useCpu(); render(); });
+    return w;
+  }catch(e){ console.warn('WebGL 사용 불가, CPU 변형으로 전환:',e.message); return useCpu(); }
 }
 
 /* ============================================================
@@ -326,7 +420,7 @@ function currentControls(){
   for(const s of SLIDERS){ const v=state.values[s.id]; if(v) out=out.concat(s.warp(state.L, v/100, state.U)); }
   return out;
 }
-function render(original=false){ state.warper.draw(original?[]:currentControls()); }
+function render(original=false){ if(!state.warper) return; try{ state.warper.draw(original?[]:currentControls()); }catch(e){ console.error(e); setStatus('화면을 그리는 중 문제가 생겼어요: '+e.message); } }
 function updateResult(){
   const hits=RULES.filter(r=>r.when(state.values[r.slider]));
   $('result').style.display=hits.length?'block':'none';
@@ -364,7 +458,7 @@ async function loadFile(file){
     // 얼굴 기준 단위: 가로축(이미지 왼→오), 세로축(턱→이마), 얼굴 폭
     const right=norm(sub(L[454],L[234])), up=norm(sub(L[10],L[152]));
     state.src=src; state.L=L; state.U={right,up,w};
-    state.warper.setImage(src);
+    state.warper=makeRenderer(src);
     document.querySelector('.stage').style.aspectRatio=src.width+' / '+src.height;
     $('empty').classList.add('hidden'); $('controls').classList.remove('hidden');
     resetAll();
@@ -496,18 +590,60 @@ function runCompare(){
   if(Math.abs(A.yaw)>0.22||Math.abs(B.yaw)>0.22) warns.push('옆을 본 사진은 정확도가 떨어져요.');
   return {pct,hits,deltas,warns,same,misfit};
 }
+// 부위별 표현: 그대로 둔 곳은 긍정적으로, 바꾼 곳은 '고객님이 바꾸고 싶어 한 곳'으로
+const PART_WORDS = {
+  noseWidth:{ keep:'지금 폭 그대로',    less:'조금 더 좁게',   more:'조금 더 넓게' },
+  noseLen:  { keep:'지금 길이 그대로',  less:'조금 더 짧게',   more:'조금 더 길게' },
+  jaw:      { keep:'지금 라인 그대로',  less:'조금 더 갸름하게', more:'조금 더 넓게' },
+  cheek:    { keep:'지금 그대로',      less:'조금 더 작게',   more:'조금 더 도드라지게' },
+  chin:     { keep:'지금 길이 그대로',  less:'조금 더 짧게',   more:'조금 더 길게' },
+  eye:      { keep:'지금 크기 그대로',  less:'조금 더 작게',   more:'조금 더 크게' },
+  lip:      { keep:'지금 두께 그대로',  less:'조금 더 얇게',   more:'조금 더 도톰하게' },
+};
+const PART_NAMES = { noseWidth:'콧볼', noseLen:'코 길이', jaw:'턱선', cheek:'광대', chin:'턱 길이', eye:'눈', lip:'입술' };
 function showCompare(){
   const r=runCompare(); if(!r) return;
-  $('cresult').classList.remove('hidden');
-  $('cwarn').classList.toggle('hidden',!r.warns.length); $('cwarn').innerHTML=r.warns.join('<br>');
-  $('deltas').innerHTML=r.deltas.length? r.deltas.sort((a,b)=>Math.abs(b.pct)-Math.abs(a.pct)).map(d=>{
-    const w=Math.min(50,Math.abs(d.pct)*2.5), left=d.pct<0?50-w:50;
-    return `<div class="delta"><span class="nm">${d.name}</span><span class="bar"><i style="left:${left}%;width:${w}%"></i></span><span class="pc">${d.pct>0?'+':'−'}${Math.abs(d.pct).toFixed(0)}%</span></div>`; }).join('')
-    : '<div class="card"><span>얼굴 모양에서 눈에 띄는 차이를 찾지 못했어요.</span></div>';
+  const tol=r.same?2.5:5;
+  const parts=METRICS.map(m=>({id:m.id, name:PART_NAMES[m.id], pct:r.pct[m.id], changed:Math.abs(r.pct[m.id])>=tol}));
+  const chg=parts.filter(p=>p.changed).sort((a,b)=>Math.abs(b.pct)-Math.abs(a.pct)), keep=parts.filter(p=>!p.changed);
+  const names=chg.map(p=>p.name).join(', ');
+  let big, small;
+  if(!chg.length){ big='얼굴 모양은 <em>하나도 안 바꾸셨어요</em>'; small='지금 얼굴 비율 그대로가 마음에 든다는 뜻이에요. 피부결이나 톤만 다듬으신 것 같아요.'; }
+  else if(keep.length>=chg.length){ big=`${parts.length}곳 중 <em>${keep.length}곳은 그대로</em> 두셨어요`; small=`이미 균형이 좋다는 뜻이에요. 바꾸고 싶어 하신 건 <b>${names}</b>, 딱 ${chg.length}곳이에요.`; }
+  else { big=`<em>${chg.length}곳</em>을 조금씩 다듬으셨어요`; small=`${keep.length?`나머지 ${keep.length}곳(${keep.map(p=>p.name).join(', ')})은 그대로 두셨어요. `:''}변화가 큰 순서대로 정리했어요.`; }
+  $('hero').innerHTML=`<div class="big">${big}</div><div class="small">${small}</div>`;
+  $('parts').innerHTML=[...chg,...keep].map(p=>{
+    const w=PART_WORDS[p.id];
+    return p.changed
+      ? `<div class="part chg"><span class="dot">${p.pct<0?'↓':'↑'}</span><span class="nm">${p.name}</span><span class="say">${p.pct<0?w.less:w.more} (${p.pct>0?'+':'−'}${Math.abs(p.pct).toFixed(0)}%)</span></div>`
+      : `<div class="part keep"><span class="dot">✓</span><span class="nm">${p.name}</span><span class="say">${w.keep}</span></div>`; }).join('');
+  $('cardsWrap').classList.toggle('hidden',!chg.length);
+  $('cardsTitle').textContent=chg.length<=2?'여기만 바꾼다면, 시술로는 이렇게 상담해요':'바꾸고 싶어 하신 곳, 시술로는 이렇게 상담해요';
   $('ccards').innerHTML=r.hits.length? r.hits.map(h=>`<div class="card"><b>${h.title}</b><span>${h.desc}</span>${h.price?`<span class="price">${h.price}</span>`:''}</div>`).join('')
-    : '<div class="card"><span>시술로 이어질 만큼 큰 변화는 없었어요.</span></div>';
-  window.dispatchEvent(new CustomEvent('facesim:compare',{detail:{pct:r.pct, treatments:r.hits.map(h=>h.title), sameShot:r.same}}));
+    : '<div class="card"><span>변화가 작아서 시술까지 갈 정도는 아니에요. 지금도 충분해요.</span></div>';
+  $('cwarn').classList.toggle('hidden',!r.warns.length); $('cwarn').innerHTML=r.warns.join('<br>');
+  $('cresult').classList.remove('hidden');
+  for(const el of [$('hero'),$('parts'),$('ccards')]){ el.classList.remove('fade'); void el.offsetWidth; el.classList.add('fade'); }
+  window.dispatchEvent(new CustomEvent('facesim:compare',{detail:{pct:r.pct, changed:chg.map(p=>p.id), kept:keep.map(p=>p.id), treatments:r.hits.map(h=>h.title), sameShot:r.same}}));
   return r;
+}
+// 결과 전 '분석 중' 연출
+let analysisRun=0;
+async function playAnalysis(){
+  const my=++analysisRun, steps=['얼굴 윤곽을 읽고 있어요','눈·코·입 비율을 재고 있어요','원본과 보정본을 겹쳐 보고 있어요','달라진 곳을 정리하고 있어요'];
+  $('cresult').classList.add('hidden'); $('cwarn').classList.add('hidden'); $('cstatus').textContent='';
+  if(CONFIG.analysisMs>0){
+    $('analyzing').classList.remove('hidden'); $('tileA').classList.add('scan'); $('tileB').classList.add('scan'); $('anbar').style.width='0';
+    for(let i=0;i<steps.length;i++){
+      if(my!==analysisRun) return;
+      $('antxt').textContent=steps[i]+'…'; $('anbar').style.width=((i+1)/steps.length*100)+'%';
+      await new Promise(ok=>setTimeout(ok,CONFIG.analysisMs/steps.length));
+    }
+    if(my!==analysisRun) return;
+    $('analyzing').classList.add('hidden'); $('tileA').classList.remove('scan'); $('tileB').classList.remove('scan');
+  }
+  showCompare();
+  $('hero').scrollIntoView({behavior:'smooth',block:'start'});
 }
 async function loadCompare(which,file){
   if(!file) return;
@@ -519,21 +655,20 @@ async function loadCompare(which,file){
     const cx=(face.L[234][0]+face.L[454][0])/2, cy=(face.L[10][1]+face.L[152][1])/2, h=face.w*1.9, w=h*0.75;
     cv.width=360; cv.height=480; cv.getContext('2d').drawImage(face.src,cx-w/2,cy-h/2,w,h,0,0,360,480);
     tile.classList.add('has');
-    if(cmp.A&&cmp.B) showCompare(); else say(which==='A'?'이제 보정한 사진을 올려 주세요.':'이제 원본 사진을 올려 주세요.');
+    if(cmp.A&&cmp.B) playAnalysis(); else say(which==='A'?'이제 보정한 사진을 올려 주세요.':'이제 원본 사진을 올려 주세요.');
   }catch(e){ console.error(e); say(e.message); }
 }
 
 function savePair(){
   // 원본 | 변경 을 나란히 붙여 저장
   const W=state.src.width,H=state.src.height, out=document.createElement('canvas'); out.width=W*2; out.height=H;
-  const c=out.getContext('2d'); c.drawImage(state.src,0,0); render(); c.drawImage($('view'),W,0);
+  const c=out.getContext('2d'); c.drawImage(state.src,0,0); render(); c.drawImage($('view'),W,0,W,H);
   const fs=Math.round(W*0.045); c.font=`600 ${fs}px sans-serif`; c.fillStyle='rgba(0,0,0,.55)';
   for(const [t,x] of [['원본',0],['시뮬레이션 (실제 결과 아님)',W]]){ const tw=c.measureText(t).width; c.fillStyle='rgba(0,0,0,.55)'; c.fillRect(x+fs*.6,fs*.6,tw+fs,fs*1.7); c.fillStyle='#fff'; c.fillText(t,x+fs*1.1,fs*1.8); }
   out.toBlob(b=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='beautydoctor-simulation.jpg'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000); },'image/jpeg',0.92);
 }
 
 function init(){
-  try{ state.warper=new Warper($('view')); }catch(e){ setStatus(e.message); return; }
   buildUI();
   $('file').addEventListener('change',e=>{ loadFile(e.target.files[0]); e.target.value=''; });
   $('file2').addEventListener('change',e=>{ loadFile(e.target.files[0]); e.target.value=''; });
